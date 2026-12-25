@@ -1,0 +1,20 @@
+[package]
+name = "rconcrete-sections"
+version = "0.1.1"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/NikitaTsybin/rconcrete-sections"
+description = "RConcrete Sections — каталог и геометрические характеристики поперечных сечений"
+readme = "README.md"
+
+[features]
+default = []
+torsion = ["dep:spade", "dep:geo"]
+
+[dependencies]
+spade = {version = "=2.15.1", optional = true}
+geo = {version = "=0.33.1", default-features = false, optional = true}
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"

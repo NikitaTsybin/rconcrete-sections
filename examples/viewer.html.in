@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RConcrete Sections · Каталог сечений</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#172e42;--soft:#516a7c;--line:#dbe4e9;--teal:#007769;--pale:#e2f5ef}
+body{margin:0;color:var(--ink);font:14px/1.45 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums;background:#fff}
+header,.row,.switch,footer{display:flex;align-items:center;gap:12px}
+header{height:64px;border-bottom:1px solid var(--line);padding:0 24px;font-size:19px;letter-spacing:-.4px}
+header span{font-weight:400;color:var(--teal)}
+#summary{margin-left:auto;font-size:14px;letter-spacing:0;color:var(--soft)}
+main{display:grid;grid-template-columns:306px minmax(0,1fr) 292px;height:calc(100dvh - 64px)}
+aside,section{display:flex;flex-direction:column;min-height:0}
+aside{border-right:1px solid var(--line)}
+nav{padding:18px 16px 14px;display:grid;gap:10px}
+button,input,select{font:inherit;color:inherit;background:white}
+button,select{cursor:pointer}
+input,select{border:1px solid #c9d6dd;border-radius:7px;width:100%;min-width:0;height:37px;padding:0 10px}
+select{font-weight:600}
+input:focus,select:focus,button:focus-visible{outline:2px solid #31b79e;outline-offset:-2px}
+h2{font-size:15px;margin:0;font-weight:600}
+#count{margin-left:auto;color:var(--soft);font-size:13px}
+#list{overflow:auto;scrollbar-gutter:stable;flex:1}
+#list button{display:flex;align-items:center;gap:12px;width:100%;border:0;border-left:3px solid transparent;text-align:left;padding:9px 14px;min-height:46px;font-weight:600}
+#list button small{margin-left:auto;color:var(--soft);font-weight:400;font-size:12px}
+#list button:hover{background:#f0f6f7}
+#list button[aria-pressed=true]{background:var(--pale);color:var(--teal);border-color:var(--teal)}
+#list svg{width:26px;height:26px;flex-shrink:0;fill:currentColor;stroke:currentColor}
+section{padding:24px;background:#f4f7f9;gap:16px}
+#heading{justify-content:space-between;flex-wrap:wrap}
+h1{font-size:26px;line-height:1.2;letter-spacing:-.5px;margin:0 0 5px}
+#source,footer,.hint{color:var(--soft);font-size:13px}
+.switch{gap:0;border:1px solid #cdd9e0;border-radius:8px;padding:3px;background:#fff}
+button{border:none;border-radius:5px;padding:6px 11px}
+.switch button[aria-pressed=true]{background:var(--ink);color:white}
+button:hover{background:#edf4f6}
+[hidden]{display:none!important}
+#board{flex:1;position:relative;min-height:250px;background:radial-gradient(#dce5eb .8px,transparent 1px) center/20px 20px,#fff;border:1px solid var(--line);border-radius:11px;overflow:hidden}
+#drawing{position:absolute;width:100%;height:100%;cursor:grab;touch-action:none}
+#drawing:active{cursor:grabbing}
+#tools{position:absolute;bottom:14px;right:14px;gap:2px;box-shadow:0 2px 6px #24364a14}
+#tools button{font-size:18px;line-height:1;padding:7px 10px}
+footer{justify-content:space-between;flex-wrap:wrap;gap:5px}
+label{display:flex;align-items:center;gap:6px}
+input[type=checkbox]{accent-color:var(--teal);width:15px;height:15px;margin:0}
+article{border-left:1px solid var(--line);padding:20px;overflow:auto}
+article h2{margin-bottom:10px}
+#dimensions{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+#dimensions div{padding:6px 10px;background:#f2f6f8;border-radius:6px;display:flex;flex-direction:column}
+i{font:italic 16px Georgia;color:var(--soft)}
+#dimensions b{font-size:16px;font-weight:600}
+hr{border:none;border-top:1px solid var(--line);margin:18px 0}
+#values div{display:flex;align-items:baseline;gap:9px;padding:5px 0;border-bottom:1px solid #edf2f5}
+#values span{margin-left:auto;font-weight:600}
+#values small{color:var(--soft);width:29px;font-size:12px}
+.hint{margin:14px 0}
+@media(max-width:1100px){main{grid-template-columns:254px minmax(0,1fr) 234px}section,article{padding:14px}#list button{gap:8px}#list button small{font-size:11px}}
+@media(max-width:850px){main{grid-template-columns:240px minmax(0,1fr);height:auto}aside{height:calc(100dvh - 64px);position:sticky;top:0;grid-row:span 2}section{height:75dvh;min-height:470px}article{grid-column:2}#summary{font-size:12px}}
+@media(max-width:610px){header{height:auto;flex-wrap:wrap;gap:6px;padding:10px 16px}#summary{margin:0;width:100%}main{display:block}aside{position:static;height:270px;border:0}nav{gap:6px;padding:10px 14px}section{height:62dvh}#list button{min-height:39px;padding:6px 14px}}
+</style>
+<header>
+<svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#007769"/><path d="M7 6H25V10H18V22H25V26H7V22H14V10H7Z" fill="white"/></svg>
+<strong>RConcrete <span>Sections</span></strong><div id="summary"></div>
+</header>
+<main>
+<aside>
+<nav>
+<div class="row"><h2>Каталог сечений</h2><span id="count"></span></div>
+<select id="family" aria-label="Группа сечений"></select>
+<input type="search" id="search" aria-label="Поиск по всему каталогу" placeholder="Поиск по базе · 30Б1, 80×40×3">
+</nav>
+<div id="list"></div>
+</aside>
+<section>
+<div class="row" id="heading">
+<div><h1 id="title"></h1><div id="source"></div></div>
+<div class="switch" id="forms"><button id="original">Исходная</button><button id="simple">Упрощённая</button></div>
+</div>
+<div id="board">
+<svg id="drawing" role="img"></svg>
+<div class="switch" id="tools"><button id="minus" title="Отдалить">−</button><button id="plus" title="Приблизить">+</button><button id="fit" title="Вписать всё">⛶</button></div>
+</div>
+<footer><div class="row"><label><input id="axes" type="checkbox" checked>Оси центра тяжести</label><label><input id="sizes" type="checkbox" checked>Размеры</label></div><span id="parts"></span></footer>
+</section>
+<article>
+<h2 id="dimtitle"></h2>
+<div id="dimensions"></div>
+<hr>
+<h2>Характеристики</h2>
+<div id="values"></div>
+<p class="hint">Координаты центра тяжести отсчитаны от центра габарита. Ось y направлена вправо, z — вверх.</p>
+<p class="hint" id="note"></p>
+</article>
+</main>
+<script>
+'use strict';
+const groups=__CATALOGUE__;
+const el=id=>document.getElementById(id);
+const fmt=(n,d=3)=>(Number(n.toFixed(d))||0).toLocaleString('ru-RU',{maximumFractionDigits:d});
+const normalize=s=>s.toLowerCase().replace(/\s/g,'').replace(/[xх*]/g,'×').replace(/,/g,'.');
+const options=el('family'), list=el('list'), search=el('search'), drawing=el('drawing');
+const entries=groups.flatMap((g,index)=>{
+  options.add(new Option(g.label+' · '+g.rows.length,index));
+  return g.rows.map(row=>({g,index,row,key:normalize([g.label,g.standard||'',row.name].join(' '))}));
+});
+const rolled=groups.filter(g=>g.standard), total=rolled.reduce((n,g)=>n+g.rows.length,0);
+el('summary').textContent=fmt(total)+' типоразмеров  ·  '+rolled.length+' сортаментов  ·  '+(entries.length-total)+' шаблонов';
+let current=entries.find(x=>x.row.name==='30Б1')||entries[0], simplified=false;
+function refresh(){
+  const q=normalize(search.value);
+  const items=entries.filter(x=>q?x.key.includes(q):x.index===+options.value);
+  if(q)items.sort((a,b)=>Number(normalize(b.row.name)===q)-Number(normalize(a.row.name)===q));
+  el('count').textContent='Найдено '+items.length;
+  list.replaceChildren();
+  document.querySelector('section').hidden=!items.length;
+  document.querySelector('article').hidden=!items.length;
+  if(!items.length){
+    list.innerHTML='<p style="padding:0 16px">Совпадений нет. Измените запрос или очистите поиск.</p>';
+    return;
+  }
+  if(q||!items.includes(current)) current=items[0];
+  const fragment=document.createDocumentFragment();
+  for(const item of items){
+    const {row,g}=item, btn=document.createElement('button');
+    const [[y,z],[Y,Z]]=row.original.bounds;
+    btn.innerHTML='<svg aria-hidden="true" viewBox="'+[y,-Z,Y-y,Z-z].join(' ')+'"><path vector-effect="non-scaling-stroke" stroke-width=".8" fill-rule="evenodd" d="'+row.original.path+'"/></svg>';
+    btn.append(document.createTextNode(row.name));
+    if(g.standard){
+      const detail=document.createElement('small');
+      detail.textContent=q?g.label:(row.dims.s?fmt(row.dims.h)+' × '+fmt(row.dims.b):'');
+      btn.append(detail);
+    }
+    btn.setAttribute('aria-pressed',item===current);
+    btn.onclick=()=>{
+      list.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed',false);
+      btn.setAttribute('aria-pressed',true);
+      current=item;
+      show();
+    };
+    fragment.append(btn);
+  }
+  list.append(fragment);
+  const selected=list.querySelector('[aria-pressed=true]');
+  list.scrollTop=selected.getBoundingClientRect().top-list.getBoundingClientRect().top-list.clientHeight/2+selected.offsetHeight/2;
+  show();
+}
+options.onchange=()=>{search.value='';refresh()};
+search.oninput=refresh;
+el('simple').onclick=()=>{simplified=true;show()};
+el('original').onclick=()=>{simplified=false;show()};
+function geometry(){return simplified&&current.row.simple||current.row.original}
+function show(){
+  const {row,g,index}=current, p=geometry();
+  options.value=index;
+  el('title').textContent=g.standard?g.label+' '+row.name:row.name;
+  el('source').textContent=g.standard||g.label+' · пример шаблона';
+  drawing.setAttribute('aria-label',el('title').textContent);
+  el('forms').hidden=!row.simple;
+  el('simple').setAttribute('aria-pressed',simplified);
+  el('original').setAttribute('aria-pressed',!simplified);
+  el('parts').textContent=p.parts?'Прямоугольников · '+p.parts.length:'';
+  el('dimtitle').textContent=p.parts?'Исходные размеры, мм':'Размеры, мм';
+  el('dimensions').innerHTML=['h','b','d','s','t','R','r','i_pct'].filter(k=>k in row.dims)
+    .map(k=>'<div><i>'+(k==='i_pct'?'i, %':k)+'</i><b>'+fmt(row.dims[k])+'</b></div>').join('');
+  const values=[['A',p.a,'мм²'],['y<sub>c</sub>',p.c[0],'мм'],['z<sub>c</sub>',p.c[1],'мм'],
+    ['I<sub>y</sub>',p.i[0],'мм⁴'],['I<sub>z</sub>',p.i[1],'мм⁴'],['I<sub>yz</sub>',p.i[2],'мм⁴'],
+    ['i<sub>y</sub>',p.r[0],'мм'],['i<sub>z</sub>',p.r[1],'мм'],
+    ['W<sub>y−</sub>',p.w[0][0],'мм³'],['W<sub>y+</sub>',p.w[0][1],'мм³'],['W<sub>z−</sub>',p.w[1][0],'мм³'],['W<sub>z+</sub>',p.w[1][1],'мм³'],
+    ['I₁',p.principal[0],'мм⁴'],['I₂',p.principal[1],'мм⁴'],['α',p.angle,'°']];
+  el('values').innerHTML=values.map(([k,v,u])=>'<div><i>'+k+'</i><span>'+(v==null?'—':fmt(v))+'</span><small>'+u+'</small></div>').join('');
+  el('note').textContent=p.parts?'Расчёт по прямоугольникам без радиусов и уклонов.':'Характеристики вычислены по контуру библиотекой RConcrete Sections.';
+  fit();
+}
+let zoom=1, dx=0, dy=0, drag=null;
+function fit(){zoom=1; dx=dy=0; draw()}
+function draw(){
+  const p=geometry(), w=drawing.clientWidth, h=drawing.clientHeight;
+  const [[y,z],[Y,Z]]=p.bounds, b=Y-y, height=Z-z;
+  const dims=el('sizes').checked;
+  const scale=zoom*Math.min((w-(dims?124:58))/b,(h-(dims?152:74))/height);
+  if(scale<=0)return;
+  const x=w/2+dx+(dims?15:0), v=h/2+dy+(dims?7:0);
+  const L=x-scale*b/2, R=x+scale*b/2, T=v-scale*height/2, B=v+scale*height/2;
+  const cx=L+(p.c[0]-y)*scale, cy=B-(p.c[1]-z)*scale;
+  const line=(a,b,c,d)=>'<path d="M'+a+' '+b+'L'+c+' '+d+'"/>';
+  const label=(a,b,s)=>'<text x="'+a+'" y="'+b+'" text-anchor="middle" stroke="white" paint-order="stroke" stroke-width="4" fill="currentColor">'+s+'</text>';
+  let svg='<g transform="translate('+L+' '+B+') scale('+scale+') translate('+(-y)+' '+z+')" stroke="#006d65" stroke-width="1.6" fill="#92d7ca">';
+  svg+='<path vector-effect="non-scaling-stroke" fill-rule="evenodd" d="'+p.path+'"/>';
+  for(const [[a,c],[A,C]] of p.parts||[]){
+    svg+='<rect vector-effect="non-scaling-stroke" stroke-width="1" fill="none" x="'+a+'" y="'+(-C)+'" width="'+(A-a)+'" height="'+(C-c)+'"/>';
+  }
+  svg+='</g>';
+  if(dims){
+    const l=L-30,t=T-30;
+    svg+='<g stroke="#657f90" color="#344c60">'+line(L,t-7,L,T-6)+line(R,t-7,R,T-6)+line(L-4,t,R+4,t)
+      +line(l-7,T,L-6,T)+line(l-7,B,L-6,B)+line(l,T-4,l,B+4);
+    for(const [a,b] of [[L,t],[R,t],[l,T],[l,B]]) svg+=line(a-4,b+4,a+4,b-4);
+    svg+=label(x,t-8,fmt(b))+'<g transform="translate('+(l-8)+' '+v+') rotate(-90)">'+label(0,0,fmt(height))+'</g></g>';
+  }
+  if(el('axes').checked){
+    svg+='<g stroke="#b65527" color="#954118"><g stroke-dasharray="10 4 2 4">'+line(L-14,cy,R+16,cy)+line(cx,T-16,cx,B+14)+'</g>'
+      +'<circle cx="'+cx+'" cy="'+cy+'" r="4" fill="white" stroke-width="2"/>'
+      +label(R+26,cy+4,'y')+label(cx+10,T-13,'z')+'</g>';
+  }
+  drawing.innerHTML=svg;
+}
+function magnify(k,x=0,y=0){
+  const next=Math.max(.4,Math.min(16,zoom*k));
+  dx=x+(dx-x)*next/zoom; dy=y+(dy-y)*next/zoom;
+  zoom=next;
+  draw();
+}
+drawing.onwheel=e=>{
+  e.preventDefault();
+  const r=drawing.getBoundingClientRect(), dims=el('sizes').checked;
+  magnify(e.deltaY<0?1.18:1/1.18,e.clientX-r.left-r.width/2-(dims?15:0),e.clientY-r.top-r.height/2-(dims?7:0));
+};
+drawing.onpointerdown=e=>{
+  if(e.button>1)return;
+  e.preventDefault();
+  drag=[e.clientX-dx,e.clientY-dy];
+  drawing.setPointerCapture(e.pointerId);
+};
+drawing.onpointermove=e=>{if(drag){dx=e.clientX-drag[0];dy=e.clientY-drag[1];draw()}};
+drawing.onlostpointercapture=()=>drag=null;
+drawing.ondblclick=fit;
+el('fit').onclick=fit;
+el('minus').onclick=()=>magnify(.8);
+el('plus').onclick=()=>magnify(1.25);
+el('axes').onchange=draw;
+el('sizes').onchange=fit;
+refresh();
+new ResizeObserver(draw).observe(drawing);
+</script>
+</html>

@@ -1,0 +1,94 @@
+# RConcrete Sections для Python
+
+Интерфейс использует расчётное ядро Rust через PyO3. Размеры задаются в мм, точки в порядке (y, z). NumPy и pandas нужны только для преобразования массивов, таблиц и примеров.
+
+## Локальная установка из исходников
+
+Понадобятся Python 3.10 или новее, Rust и системный компоновщик. Из корня библиотеки в выбранном виртуальном окружении выполните
+
+```shell
+python -m pip install ".[notebook]"
+python -m jupyterlab examples/sections.ipynb
+```
+
+Для установки без блокнота достаточно `python -m pip install .`. При изменении Rust-кода расширение нужно собрать заново. Исходники примера находятся в [sections.ipynb](../examples/sections.ipynb).
+
+## Выбор сечения
+
+```python
+import rconcrete_sections as rs
+
+print(rs.templates())  # Названия и размеры стандартных и параметрических форм
+print(rs.families())   # Семейства сортамента, ГОСТ и число строк
+beams = rs.catalog("ibeam")
+p = rs.profile("ibeam", "30Б1")
+print(p.name, p.standard, dict(p.dimensions))
+g = p.properties()
+print(g.A, g.Iy, g.Iz, g.Wy, g.Wz)
+print(p.rectangles())
+outer, holes = p.contour(angle_step=10).arrays()   # NumPy
+df = beams.to_dataframe(include_properties=True)  # pandas
+```
+
+Коды сортамента — `ibeam`, `channel`, `angle` (равнополочный), `angle_u` (неравнополочный), `square`, `box`, `round`. По умолчанию таблица содержит только обозначения, стандарт и размеры.
+
+| Функция | Тип | Обязательные размеры | Дополнительные размеры |
+|---|---|---|---|
+| standard | circle | d | |
+| standard | annulus | d, t | |
+| standard | rectangle, ellipse, triangle | b, h | |
+| parametric | ibeam, channel | b, h, s, t | R, r, i_pct |
+| parametric | tee | b, h, s, t | R, r |
+| parametric | angle | b, h, t | R, r |
+| parametric | box | b, h, t | R |
+
+Габариты b и h измеряются вдоль y и z. Эллипс задаётся полными диаметрами. У равнобедренного треугольника вершина сверху. Для кольца d означает наружный диаметр. s задаёт толщину стенки, t — толщину полки посередине свеса или толщину трубы и уголка. R задаёт радиус у стенки, r — у конца полки, i_pct — уклон в процентах. Для коробки R задаёт наружный радиус, равный нулю для острых углов. Для скруглённых углов R ≥ t, внутри принят радиус R − t. Все необязательные величины по умолчанию нулевые.
+
+```python
+rect = rs.standard("rectangle", b=100, h=160)
+tee = rs.parametric("tee", b=140, h=180, s=8, t=12, R=10)
+g = tee.properties(center=(400, 200), angle=30)
+print(g.yc, g.zc, g.Wy_minus, g.Wy_plus)
+print(rect.torsion().It)
+t = tee.torsion(elements=2400)
+print(t.It, t.Iomega, t.change_It, t.change_Iomega)
+```
+
+В `properties()` и `contour()` положение задаётся центром габарита и углом поворота в градусах от +y к +z. Wy и Wz возвращают меньший из двух моментов сопротивления по соответствующей оси. Суффиксы minus и plus указывают на минимальную и максимальную координаты края сечения. Все поля доступны через `g.as_dict()`.
+
+Для построения ломаной используйте `p.contour().outer` и `.holes`. Шаг дуги от 0,01 до 90°. Для упрощённой формы укажите `simplified=True` в properties, contour или torsion. У прокатной круглой трубы есть только исходная форма. Метод rectangles возвращает пары противоположных углов блоков в локальных координатах.
+
+## Пользовательский контур
+
+```python
+outer = [[0, 0], [100, 0], [100, 160], [0, 160]]
+hole = [[20, 45], [60, 45], [60, 125], [20, 125]]
+g = rs.properties(outer, holes=[hole])
+t = rs.torsion(outer, holes=[hole])
+```
+
+Можно передать списки и двумерные массивы. Кольца замыкаются автоматически. У открытого профиля без отверстий для расчёта Iω по ломаной укажите `open_profile=True`. Для встроенных типов признак выбирается автоматически. [Метод расчёта и ограничения](../TORSION.md).
+
+Для проверки установленного пакета в окружении разработчика предусмотрены команды
+
+```shell
+python -m pip install ".[test]"
+python -m pytest
+```
+
+## Поперечный сдвиг
+
+```python
+import rconcrete_sections as rs
+
+p = rs.profile("ibeam", "30Б1")
+s = p.shear(nu=0, elements=2400)
+print(s.kappa_y, s.kappa_z, s.Asy, s.Asz)
+print(s.Cyz, s.compliance, s.ys, s.zs)
+print(s.torsion.It, s.torsion.Iomega)
+
+pair = rs.shear_parts([p.contour(2.5, center=(y,0)) for y in (-74.5, 74.5)])
+print(pair.kappa_y, pair.kappa_z, pair.parts)
+```
+
+Вызов `rs.shear(outer, holes=...)` работает с координатами произвольного контура. Метод `p.shear()` также принимает center, angle и simplified. Все координаты центра сдвига заданы в системе расчёта. Смещение относительно центра тяжести равно (s.ys − s.yc, s.zs − s.zc). В `rs.shear_parts` передаются контуры с общей гранью. Шаг ломаной задаётся при создании каждого контура. Учитывается полная совместная работа частей без проскальзывания. Для всех частей используется один материал. По умолчанию ν = 0. [Формулы и единицы](../SHEAR.md).

@@ -1,0 +1,118 @@
+use rconcrete_sections::{
+    rolled::{
+        Family,
+        Representation::{Original, Simplified},
+    },
+    Curve, Outline,
+};
+use std::f64::consts::PI;
+
+fn near(value: f64, expected: f64) {
+    assert!(
+        (value - expected).abs() <= 1e-7 * expected.abs().max(1.),
+        "{value} != {expected}"
+    );
+}
+
+#[test]
+fn catalog_geometry_and_rectangular_decompositions() {
+    let expected = [
+        (Family::Beam, 357, 7),
+        (Family::Channel, 78, 5),
+        (Family::Equal, 89, 3),
+        (Family::Unequal, 62, 3),
+        (Family::Square, 155, 8),
+        (Family::Rect, 422, 8),
+        (Family::Round, 1293, 0),
+    ];
+    assert_eq!(expected.len(), Family::ALL.len());
+    for (family, count, blocks) in expected {
+        let catalog = family.profiles();
+        assert_eq!(catalog.len(), count);
+        for p in catalog {
+            let nominal = p.outline([0., 0.], 0., Original).unwrap();
+            let props = nominal.properties().unwrap();
+            assert!(props.area > 0. && props.principal[1] > 0.);
+            let [b, h] = p.size();
+            near(props.bounds[1][0] - props.bounds[0][0], b);
+            near(props.bounds[1][1] - props.bounds[0][1], h);
+            let rotated = p
+                .outline([130., -47.], 23., Original)
+                .unwrap()
+                .properties()
+                .unwrap();
+            near(props.area, rotated.area);
+            near(props.principal[0], rotated.principal[0]);
+            near(props.principal[1], rotated.principal[1]);
+            let cells = p.rectangles();
+            assert_eq!(cells.len(), blocks);
+            if family == Family::Round {
+                let r = h / 2.;
+                near(props.area, PI * (r * r - (r - p.t).powi(2)));
+                near(props.inertia[0], PI * (r.powi(4) - (r - p.t).powi(4)) / 4.);
+                assert!(p.outline([0.; 2], 0., Simplified).is_err());
+                continue;
+            }
+            let mut area = 0.;
+            for (i, &[lo, hi]) in cells.iter().enumerate() {
+                assert!(lo[0] < hi[0] && lo[1] < hi[1]);
+                area += (hi[0] - lo[0]) * (hi[1] - lo[1]);
+                for &[a, b] in &cells[..i] {
+                    assert!((0..2).any(|axis| b[axis] <= lo[axis] || hi[axis] <= a[axis]));
+                }
+            }
+            near(
+                p.outline([0.; 2], 0., Simplified)
+                    .unwrap()
+                    .properties()
+                    .unwrap()
+                    .area,
+                area,
+            );
+        }
+    }
+}
+
+#[test]
+fn lookup_and_validation() {
+    let beam = Family::Beam.find(" 10б1 ").unwrap();
+    let props = beam
+        .outline([0.; 2], 0., Original)
+        .unwrap()
+        .properties()
+        .unwrap();
+    near(props.area, 1032.32195997);
+    near(props.inertia[0], 1710121.29244);
+    near(props.inertia[1], 159186.82207);
+    assert_eq!(Family::Square.find("40 x 40 х 2").unwrap().name, "40×40×2");
+    let header = Family::Square.tsv().lines().next().unwrap();
+    let line = Family::Square.tsv().lines().nth(1).unwrap();
+    let other = line.replace('×', "x");
+    for bad in [
+        format!("{header}\n{line}\n{other}"),
+        format!("{header}\n{line}\t0"),
+        format!("{header}\nA\tNaN\t40\t2\t2\t4\t2\t0"),
+        format!("{header}\nA\t40\t40\t2\t2\t4\t0\t0"),
+        format!("{header}\nA\t40\t40\t2\t2\t22\t20\t0"),
+    ] {
+        assert!(Family::Square.parse(&bad).is_err());
+    }
+}
+
+#[test]
+fn open_contour_rejected_and_arc_orientation_independent() {
+    let a = [10., 0.];
+    let b = [-10., 0.];
+    for (u, v) in [(a, b), (b, a)] {
+        let mut shape = Outline {
+            outer: vec![Curve::Arc([u, [0., 10.], v])],
+            holes: vec![],
+        };
+        assert!(shape.properties().is_err());
+        shape.outer.push(Curve::Line([v, u]));
+        let p = shape.properties().unwrap();
+        near(p.area, 50. * PI);
+        near(p.centroid[1], 40. / (3. * PI));
+        near(p.inertia[1], 1250. * PI);
+    }
+}

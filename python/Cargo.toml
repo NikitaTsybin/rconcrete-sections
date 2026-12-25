@@ -1,0 +1,15 @@
+[package]
+name = "rconcrete-sections-python"
+version = "0.1.1"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/NikitaTsybin/rconcrete-sections"
+publish = false
+
+[lib]
+name = "_core"
+crate-type = ["cdylib"]
+
+[dependencies]
+sections = { package = "rconcrete-sections", path = "..", features = ["torsion"] }
+pyo3 = { version = "0.27.2", features = ["extension-module", "abi3-py310"] }

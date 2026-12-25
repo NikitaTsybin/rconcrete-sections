@@ -1,0 +1,311 @@
+//! Только преобразование аргументов и результатов. Вычисления выполняет rconcrete-sections.
+use pyo3::{exceptions::PyValueError, prelude::*};
+use sections::{
+    rolled::{Family, Representation},
+    torsion::{shear_parts, Shear, ShearSolution, Solution, Torsion},
+    Outline, Properties, Shape,
+};
+use std::collections::BTreeMap;
+
+type Pair = (f64, f64);
+type Values = BTreeMap<&'static str, Option<f64>>;
+type Sample = (f64, Option<f64>, usize, usize, f64, f64);
+type TorsionData = (&'static str, Sample, Option<Sample>);
+
+fn key(f: Family) -> &'static str {
+    match f {
+        Family::Beam => "ibeam",
+        Family::Channel => "channel",
+        Family::Equal => "angle",
+        Family::Unequal => "angle_u",
+        Family::Square => "square",
+        Family::Rect => "box",
+        Family::Round => "round",
+    }
+}
+fn family(s: &str) -> PyResult<Family> {
+    Family::ALL
+        .into_iter()
+        .find(|f| key(*f) == s)
+        .ok_or_else(|| PyValueError::new_err(format!("Нет семейства {s}. См. families()")))
+}
+
+#[pyfunction]
+fn families() -> Vec<(&'static str, &'static str, &'static str, usize)> {
+    Family::ALL
+        .into_iter()
+        .map(|f| (key(f), f.label(), f.standard(), f.profiles().len()))
+        .collect()
+}
+
+fn values(p: Properties) -> Values {
+    let [iy, iz, iyz] = p.inertia;
+    let [[wy_lo, wy_hi], [wz_lo, wz_hi]] = p.moduli;
+    let [[ymin, zmin], [ymax, zmax]] = p.bounds;
+    BTreeMap::from([
+        ("A", Some(p.area)),
+        ("yc", Some(p.centroid[0])),
+        ("zc", Some(p.centroid[1])),
+        ("Sy", Some(p.statics[0])),
+        ("Sz", Some(p.statics[1])),
+        ("Iy", Some(iy)),
+        ("Iz", Some(iz)),
+        ("Iyz", Some(iyz)),
+        ("I1", Some(p.principal[0])),
+        ("I2", Some(p.principal[1])),
+        ("angle_deg", p.angle_deg),
+        ("iy", Some(p.radii[0])),
+        ("iz", Some(p.radii[1])),
+        ("Wy_minus", Some(wy_lo)),
+        ("Wy_plus", Some(wy_hi)),
+        ("Wz_minus", Some(wz_lo)),
+        ("Wz_plus", Some(wz_hi)),
+        ("y_min", Some(ymin)),
+        ("y_max", Some(ymax)),
+        ("z_min", Some(zmin)),
+        ("z_max", Some(zmax)),
+    ])
+}
+
+fn sample(r: Solution) -> Sample {
+    (
+        r.it,
+        r.i_omega,
+        r.elements,
+        r.iterations,
+        r.residual,
+        r.area_difference,
+    )
+}
+fn pack(t: Torsion) -> TorsionData {
+    (t.method, sample(t.result), t.coarse.map(sample))
+}
+type Poly = (Vec<Pair>, Vec<Vec<Pair>>);
+type Triple = (f64, f64, f64);
+type Part = (f64, usize, Triple);
+type ShearData = (
+    f64,
+    Pair,
+    Pair,
+    Triple,
+    Pair,
+    Pair,
+    (usize, usize),
+    Pair,
+    Sample,
+    Vec<Part>,
+);
+
+fn shear_sample(s: ShearSolution) -> ShearData {
+    let pair = |[a, b]: [f64; 2]| (a, b);
+    let triple = |[a, b, c]: [f64; 3]| (a, b, c);
+    (
+        s.area,
+        pair(s.kappa),
+        pair(s.shear_areas),
+        triple(s.compliance),
+        pair(s.center),
+        pair(s.centroid),
+        (s.iterations[0], s.iterations[1]),
+        pair(s.residuals),
+        sample(s.torsion),
+        s.parts
+            .iter()
+            .map(|p| (p.area, p.elements, triple(p.compliance)))
+            .collect(),
+    )
+}
+fn shear_data(t: Shear) -> (ShearData, ShearData) {
+    (shear_sample(t.result), shear_sample(t.coarse))
+}
+
+fn form(simple: bool) -> Representation {
+    if simple {
+        Representation::Simplified
+    } else {
+        Representation::Original
+    }
+}
+
+#[pyclass(frozen, module = "rconcrete_sections._core")]
+struct Handle {
+    shape: Shape,
+}
+
+#[pymethods]
+impl Handle {
+    fn metadata(&self) -> PyResult<(String, &'static str, BTreeMap<&'static str, f64>)> {
+        let Shape::Rolled(p) = &self.shape else {
+            return Err(PyValueError::new_err("Требуется профиль сортамента"));
+        };
+        let dims = BTreeMap::from([
+            ("h", p.h),
+            ("b", p.b),
+            ("s", p.s),
+            ("t", p.t),
+            ("R", p.root),
+            ("r", p.toe),
+            ("i_pct", p.slope),
+        ]);
+        Ok((p.name.clone(), p.family.standard(), dims))
+    }
+    fn properties(&self, center: Pair, angle: f64, simple: bool) -> PyResult<Values> {
+        self.shape
+            .outline([center.0, center.1], angle, form(simple))
+            .and_then(|o| o.properties())
+            .map(values)
+            .map_err(PyValueError::new_err)
+    }
+    fn rings(&self, center: Pair, angle: f64, simple: bool, step: f64) -> PyResult<Vec<Vec<Pair>>> {
+        let rings = self
+            .shape
+            .outline([center.0, center.1], angle, form(simple))
+            .and_then(|o| o.rings(step))
+            .map_err(PyValueError::new_err)?;
+        Ok(rings
+            .into_iter()
+            .map(|r| r.into_iter().map(|[y, z]| (y, z)).collect())
+            .collect())
+    }
+    fn rectangles(&self) -> PyResult<Vec<(Pair, Pair)>> {
+        Ok(self
+            .shape
+            .rectangles()
+            .map_err(PyValueError::new_err)?
+            .into_iter()
+            .map(|[a, b]| ((a[0], a[1]), (b[0], b[1])))
+            .collect())
+    }
+    fn shear(
+        &self,
+        py: Python<'_>,
+        center: Pair,
+        angle: f64,
+        simple: bool,
+        target: usize,
+        nu: f64,
+    ) -> PyResult<(ShearData, ShearData)> {
+        py.detach(|| {
+            self.shape
+                .shear_at([center.0, center.1], angle, form(simple), target, nu)
+        })
+        .map(shear_data)
+        .map_err(PyValueError::new_err)
+    }
+    fn torsion(&self, py: Python<'_>, simple: bool, target: usize) -> PyResult<TorsionData> {
+        py.detach(|| self.shape.torsion(form(simple), target))
+            .map(pack)
+            .map_err(PyValueError::new_err)
+    }
+}
+
+#[pyfunction]
+fn catalog(code: &str) -> PyResult<Vec<Handle>> {
+    Ok(family(code)?
+        .profiles()
+        .iter()
+        .map(|p| Handle {
+            shape: Shape::Rolled(p.clone()),
+        })
+        .collect())
+}
+
+#[pyfunction]
+fn profile(code: &str, name: &str) -> PyResult<Handle> {
+    let p = family(code)?
+        .find(name)
+        .ok_or_else(|| PyValueError::new_err(format!("Профиль {name} не найден в {code}")))?;
+    Ok(Handle {
+        shape: Shape::Rolled(p.clone()),
+    })
+}
+
+type TemplateRow = (
+    &'static str,
+    &'static str,
+    &'static str,
+    Vec<&'static str>,
+    Vec<&'static str>,
+);
+
+#[pyfunction]
+fn templates() -> Vec<TemplateRow> {
+    sections::TEMPLATES
+        .iter()
+        .map(|t| {
+            (
+                t.source,
+                t.key,
+                t.label,
+                t.required.to_vec(),
+                t.optional.to_vec(),
+            )
+        })
+        .collect()
+}
+
+#[pyfunction]
+fn create(kind: &str, dims: BTreeMap<String, f64>) -> PyResult<Handle> {
+    Shape::from_dimensions(kind, dims)
+        .map(|shape| Handle { shape })
+        .map_err(PyValueError::new_err)
+}
+
+fn polygon(outer: Vec<Pair>, holes: Vec<Vec<Pair>>) -> PyResult<Outline> {
+    let points = |r: Vec<Pair>| r.into_iter().map(|(y, z)| [y, z]).collect::<Vec<_>>();
+    Outline::polygon(points(outer), holes.into_iter().map(points).collect())
+        .map_err(PyValueError::new_err)
+}
+
+#[pyfunction]
+fn properties(outer: Vec<Pair>, holes: Vec<Vec<Pair>>) -> PyResult<Values> {
+    polygon(outer, holes)?
+        .properties()
+        .map(values)
+        .map_err(PyValueError::new_err)
+}
+
+#[pyfunction]
+fn torsion(
+    py: Python<'_>,
+    outer: Vec<Pair>,
+    holes: Vec<Vec<Pair>>,
+    open_profile: bool,
+    target: usize,
+) -> PyResult<TorsionData> {
+    let shape = polygon(outer, holes)?;
+    py.detach(|| shape.torsion_fem(open_profile, target))
+        .map(pack)
+        .map_err(PyValueError::new_err)
+}
+
+#[pyfunction]
+fn shear(
+    py: Python<'_>,
+    parts: Vec<Poly>,
+    target: usize,
+    nu: f64,
+) -> PyResult<(ShearData, ShearData)> {
+    let outlines = parts
+        .into_iter()
+        .map(|(outer, holes)| polygon(outer, holes))
+        .collect::<PyResult<Vec<_>>>()?;
+    py.detach(|| shear_parts(&outlines, target, nu))
+        .map(shear_data)
+        .map_err(PyValueError::new_err)
+}
+
+#[pymodule]
+fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add("__version__", env!("CARGO_PKG_VERSION"))?;
+    m.add_class::<Handle>()?;
+    m.add_function(wrap_pyfunction!(templates, m)?)?;
+    m.add_function(wrap_pyfunction!(families, m)?)?;
+    m.add_function(wrap_pyfunction!(catalog, m)?)?;
+    m.add_function(wrap_pyfunction!(profile, m)?)?;
+    m.add_function(wrap_pyfunction!(create, m)?)?;
+    m.add_function(wrap_pyfunction!(properties, m)?)?;
+    m.add_function(wrap_pyfunction!(torsion, m)?)?;
+    m.add_function(wrap_pyfunction!(shear, m)?)?;
+    Ok(())
+}

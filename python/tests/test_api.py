@@ -1,0 +1,69 @@
+from math import pi
+
+import numpy as np
+import pytest
+
+import rconcrete_sections as rs
+
+
+def test_catalog():
+    beams = rs.catalog("ibeam")
+    assert len(beams) == next(f.count for f in rs.families() if f.key == "ibeam")
+    frame = beams[:3].to_dataframe(include_properties=True)
+    assert frame["A"].iloc[0] == pytest.approx(beams[0].properties().A)
+    p = rs.profile("ibeam", "30б1")
+    assert p.name == "30Б1"
+    assert p.dimensions["h"] == 298
+    assert len(p.rectangles()) == 7
+    custom = rs.parametric("ibeam", **p.dimensions)
+    assert p.properties() == custom.properties()
+    assert p.properties().A > p.properties(simplified=True).A
+
+
+@pytest.mark.parametrize("kind,dims,n", [
+    ("tee", dict(b=100, h=120, s=6, t=10, R=6, r=2), 4),
+    ("ibeam", dict(b=100, h=120, s=6, t=10), 7),
+    ("channel", dict(b=100, h=120, s=6, t=10), 5),
+    ("angle", dict(b=70, h=90, t=8), 3),
+    ("box", dict(b=100, h=120, t=6, R=12), 8),
+])
+def test_blocks(kind, dims, n):
+    p = rs.parametric(kind, **dims)
+    assert len(p.rectangles()) == n
+    area = sum((x1-x)*(z1-z) for (x, z), (x1, z1) in p.rectangles())
+    assert p.properties(simplified=True).A == pytest.approx(area)
+
+
+def test_contour_and_units():
+    tube = rs.profile("box", "160x80x6")
+    outer, holes = tube.contour(angle_step=2).arrays()
+    assert np.array_equal(outer[0], outer[-1])
+    assert len(holes) == 1
+    assert rs.properties(outer, holes).A == pytest.approx(tube.properties().A, rel=1e-4)
+    rect = rs.standard("rectangle", b=20, h=40)
+    g = rect.properties(angle=90, center=(2, 5))
+    assert (g.yc, g.zc) == pytest.approx((2, 5))
+    assert g.Wy == pytest.approx(40*20**2/6)
+    assert g.Wz == pytest.approx(20*40**2/6)
+    assert rs.standard("circle", d=20).torsion().It == pytest.approx(pi*5000)
+
+
+def test_warping():
+    tee = rs.parametric("tee", b=90, h=140, s=8, t=10)
+    t = tee.torsion(elements=600)
+    assert t.Iomega > 0 and t.It > 0
+    assert t.change_It == pytest.approx(abs(t.coarse.It - t.It) / t.It)
+    t2 = rs.torsion(tee.contour().outer, open_profile=True, elements=600)
+    assert t2.Iomega == pytest.approx(t.Iomega)
+    assert rs.torsion(tee.contour().outer, elements=600).Iomega is None
+
+
+def test_bad_input():
+    with pytest.raises(ValueError):
+        rs.standard("rectangle", b=10, h=10, d=3)
+    with pytest.raises(ValueError):
+        rs.parametric("angle", b=10, h=20, t=11)
+    with pytest.raises(ValueError):
+        rs.properties([[0, 0], [1, 1], [1, 0], [0, 1]])
+    with pytest.raises(ValueError):
+        rs.profile("ibeam", "unknown")
