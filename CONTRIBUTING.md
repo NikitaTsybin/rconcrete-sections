@@ -34,4 +34,4 @@ name	h	b	s	t	R	r	i_pct
 
 ## Обновление каталога
 
-После изменения данных, построения контуров или расчёта геометрических характеристик выполните `cargo run --release --example viewer`. Откройте `viewer.html`, проверьте изменённые профили и включите файл в тот же коммит.
+После изменения данных, построения контуров или расчётных алгоритмов выполните `cargo run --release --example viewer --features catalog-direct -- --compute`. Проверьте число рассчитанных вариантов и откройте `viewer.html`. Включите обновлённые `examples/viewer/results.jsonl` и `viewer.html` в тот же коммит. При правке только интерфейса достаточно `cargo run --release --example viewer`.

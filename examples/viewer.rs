@@ -64,7 +64,12 @@ fn view(shape: &Shape, form: Representation) -> Result<Value, String> {
     )
 }
 
-fn entry(name: &str, dims: Value, shape: Shape) -> Result<Value, String> {
+fn entry(
+    jobs: &mut Vec<mechanics::Job>,
+    name: &str,
+    dims: Value,
+    shape: Shape,
+) -> Result<Value, String> {
     let mut item =
         json!({"name":name,"dims":dims,"original":view(&shape,Representation::Original)?});
     let parts = shape.rectangles()?;
@@ -72,10 +77,21 @@ fn entry(name: &str, dims: Value, shape: Shape) -> Result<Value, String> {
         item["simple"] = view(&shape, Representation::Simplified)?;
         item["simple"]["parts"] = json!(parts);
     }
+    for (field, form) in [
+        ("original", Representation::Original),
+        ("simple", Representation::Simplified),
+    ] {
+        if let Some(view) = item.get_mut(field) {
+            view["key"] = json!(mechanics::register(jobs, &shape, name, &dims, form));
+        }
+    }
     Ok(item)
 }
 
-fn catalogue() -> Result<Vec<Value>, String> {
+#[path = "viewer/mechanics.rs"]
+mod mechanics;
+
+fn catalogue(jobs: &mut Vec<mechanics::Job>) -> Result<Vec<Value>, String> {
     let mut groups = Vec::new();
     for f in Family::ALL {
         let mut rows = Vec::new();
@@ -87,7 +103,7 @@ fn catalogue() -> Result<Vec<Value>, String> {
                 }
                 _ => json!({"h":p.h,"b":p.b,"t":p.t,"R":p.root,"r":p.toe}),
             };
-            let mut row = entry(&p.name, dims, Shape::Rolled(p.clone()))
+            let mut row = entry(jobs, &p.name, dims, Shape::Rolled(p.clone()))
                 .map_err(|e| format!("{} {}: {e}", f.label(), p.name))?;
             if let Some(class) = p.subclass() {
                 row["subclass"] = json!(class.code);
@@ -120,7 +136,7 @@ fn catalogue() -> Result<Vec<Value>, String> {
                 dims.insert(key.into(), value);
             }
             let shape = Shape::from_dimensions(t.key, dims.clone())?;
-            rows.push(entry(t.label, json!(dims), shape)?);
+            rows.push(entry(jobs, t.label, json!(dims), shape)?);
         }
         groups.push(json!({"label":label,"rows":rows}));
     }
@@ -128,7 +144,9 @@ fn catalogue() -> Result<Vec<Value>, String> {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let groups = catalogue()?;
+    let mut jobs = Vec::new();
+    let mut groups = catalogue(&mut jobs)?;
+    mechanics::attach(&mut groups, &jobs)?;
     let data = serde_json::to_string(&groups)?.replace('<', "\\u003c");
     let html = include_str!("viewer.html.in").replace("__CATALOGUE__", &data);
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/viewer.html");
@@ -141,4 +159,46 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .sum::<usize>()
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn calculated_catalogue() {
+        let mut jobs = Vec::new();
+        let mut groups = catalogue(&mut jobs).unwrap();
+        mechanics::attach(&mut groups, &jobs).unwrap();
+        let mut checked = 0;
+        for g in groups {
+            for row in g["rows"].as_array().unwrap() {
+                for form in ["original", "simple"] {
+                    if row.get(form).is_none() {
+                        continue;
+                    }
+                    let m = &row[form]["mech"];
+                    let name = row["name"].as_str().unwrap();
+                    assert!(m["it"].as_f64().unwrap_or_default() > 0., "{name} {form}");
+                    for j in 0..2 {
+                        let k = m["k"][j].as_f64().unwrap();
+                        let area = m["as"][j].as_f64().unwrap();
+                        let compliance = m["c"][j].as_f64().unwrap();
+                        assert!(k > 0. && k <= 1. && area > 0.);
+                        assert!((area * compliance - 1.).abs() < 1e-10);
+                        if name == "Прямоугольник" {
+                            assert!((k - 5. / 6.).abs() < 1e-6);
+                        }
+                    }
+                    if name == "30Б1" {
+                        assert!(m["iw"].as_f64().unwrap() > 0.);
+                    }
+                    if g["family"] == "Round" {
+                        assert!(m["iw"].is_null());
+                    }
+                    checked += 1;
+                }
+            }
+        }
+        assert_eq!(checked, jobs.len());
+    }
 }

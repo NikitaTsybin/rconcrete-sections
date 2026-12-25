@@ -1,5 +1,7 @@
 use super::Solution;
 use geo::{Contains, Polygon};
+#[cfg(feature = "catalog-direct")]
+mod direct;
 mod shear;
 use crate::{add, mul, sub, Point, Result};
 pub(super) use shear::combined;
@@ -251,6 +253,8 @@ fn mesh(
 }
 
 struct System {
+    #[cfg(feature = "catalog-direct")]
+    factor: Option<direct::Factor>,
     rows: Vec<Vec<(usize, f64)>>,
     rhs: Vec<f64>,
 }
@@ -291,7 +295,12 @@ impl System {
         // Фиксируем одну степень свободы для исключения произвольной постоянной.
         rows[0].push((0, 1.));
         rhs[0] = 0.;
-        Self { rows, rhs }
+        Self {
+            #[cfg(feature = "catalog-direct")]
+            factor: direct::Factor::new(&rows),
+            rows,
+            rhs,
+        }
     }
 
     fn apply(&self, x: &[f64], out: &mut [f64]) {
@@ -323,6 +332,22 @@ impl System {
         let norm = product(&r, &r).sqrt();
         if norm == 0. {
             return Ok((x, 0, 0.));
+        }
+        #[cfg(feature = "catalog-direct")]
+        if let Some(factor) = &self.factor {
+            let solution = factor.solve(rhs);
+            let mut work = vec![0.; n];
+            self.apply(&solution, &mut work);
+            let rel = work
+                .iter()
+                .zip(rhs)
+                .map(|(v, w)| (v - w).powi(2))
+                .sum::<f64>()
+                .sqrt()
+                / norm;
+            if rel <= 1e-9 {
+                return Ok((solution, 1, rel));
+            }
         }
         let mut p: Vec<_> = inv.iter().zip(&r).map(|(a, b)| a * b).collect();
         let mut work = vec![0.; n];
