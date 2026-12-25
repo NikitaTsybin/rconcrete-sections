@@ -59,7 +59,7 @@ fn view(shape: &Shape, form: Representation) -> Result<Value, String> {
     let outline = shape.outline([0.; 2], 0., form)?;
     let p = outline.properties()?;
     Ok(
-        json!({"path":svg(&outline)?,"bounds":p.bounds,"c":p.centroid,"a":p.area,
+        json!({"path":svg(&outline)?,"bounds":p.bounds,"c":p.centroid,"a":p.area,"statics":p.statics,
         "i":p.inertia,"r":p.radii,"w":p.moduli,"principal":p.principal,"angle":p.angle_deg}),
     )
 }
@@ -96,7 +96,7 @@ fn catalogue() -> Result<Vec<Value>, String> {
             }
             rows.push(row);
         }
-        groups.push(json!({"label":f.label(),"standard":f.standard(),"subclasses":f.subclasses(),"rows":rows}));
+        groups.push(json!({"family":f,"label":f.label(),"standard":f.standard(),"subclasses":f.subclasses(),"rows":rows}));
     }
     for (source, label) in [
         ("standard", "Простые фигуры"),

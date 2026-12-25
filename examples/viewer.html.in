@@ -19,13 +19,13 @@ button,input,select{font:inherit;color:inherit;background:white}
 button,select{cursor:pointer}
 input,select{border:1px solid #c9d6dd;border-radius:7px;width:100%;min-width:0;height:37px;padding:0 10px}
 select{font-weight:600}
-#subclass{font-size:13px;font-weight:500;text-overflow:ellipsis}
+#standard,#subclass{font-size:13px;font-weight:500;text-overflow:ellipsis}
 input:focus,select:focus,button:focus-visible{outline:2px solid #31b79e;outline-offset:-2px}
 h2{font-size:15px;margin:0;font-weight:600}
 #count{margin-left:auto;color:var(--soft);font-size:13px}
 #list{overflow:auto;scrollbar-gutter:stable;flex:1}
 #list button{display:flex;align-items:center;gap:12px;width:100%;border:0;border-left:3px solid transparent;text-align:left;padding:9px 14px;min-height:46px;font-weight:600}
-#list button small{margin-left:auto;color:var(--soft);font-weight:400;font-size:12px}
+#list button small{text-align:right;white-space:normal;margin-left:auto;color:var(--soft);font-weight:400;font-size:12px}
 #list button:hover{background:#f0f6f7}
 #list button[aria-pressed=true]{background:var(--pale);color:var(--teal);border-color:var(--teal)}
 #list svg{width:26px;height:26px;flex-shrink:0;fill:currentColor;stroke:currentColor}
@@ -57,9 +57,29 @@ hr{border:none;border-top:1px solid var(--line);margin:18px 0}
 #values span{margin-left:auto;font-weight:600}
 #values small{color:var(--soft);width:29px;font-size:12px}
 .hint{margin:14px 0}
+#controls{flex-wrap:wrap;gap:8px}
+#controls button{white-space:nowrap}
+main.tabular section{grid-column:2/-1;min-width:0}
+main.tabular article,main.tabular footer,main.tabular #board{display:none}
+main:not(.tabular) #sheet{display:none}
+#sheet{flex:1;min-height:180px;overflow:auto;background:white;border:1px solid var(--line);border-radius:10px;overscroll-behavior:contain}
+table{width:100%;border-spacing:0;font-size:13px;white-space:nowrap}
+th,td{text-align:right;border-right:1px solid #e6edf0;border-bottom:1px solid var(--line);padding:7px 11px}
+th{position:sticky;top:0;z-index:2;background:#edf3f6;vertical-align:middle;line-height:1.2}
+th i{color:var(--ink)}
+th small{display:block;color:var(--soft);font-size:12px;font-weight:400;margin-top:3px}
+th:first-child,td:first-child{position:sticky;left:0;text-align:left;box-shadow:1px 0 #cdd9e0;font-weight:600}
+th:first-child{z-index:3}
+tbody tr{cursor:pointer;background:white}
+tbody tr:nth-child(even){background:#f8fafb}
+td:first-child{z-index:1;background:inherit}
+td button{background:transparent;padding:0;color:inherit;text-align:left}
+tbody tr:hover,td button:hover{background:#edf6f6}
+tbody tr[aria-selected=true]{color:#005d53;background:#d3f3eb}
+tr[aria-selected=true] td:first-child{box-shadow:inset 4px 0 var(--teal),1px 0 #cdd9e0}
 @media(max-width:1100px){main{grid-template-columns:254px minmax(0,1fr) 234px}section,article{padding:14px}#list button{gap:8px}#list button small{font-size:11px}}
 @media(max-width:850px){main{grid-template-columns:240px minmax(0,1fr);height:auto}aside{height:calc(100dvh - 64px);position:sticky;top:0;grid-row:span 2}section{height:75dvh;min-height:470px}article{grid-column:2}#summary{font-size:12px}}
-@media(max-width:610px){header{height:auto;flex-wrap:wrap;gap:6px;padding:10px 16px}#summary{margin:0;width:100%}main{display:block}aside{position:static;height:300px;border:0}nav{gap:6px;padding:10px 14px}section{height:62dvh}#list button{min-height:39px;padding:6px 14px}}
+@media(max-width:610px){#controls{gap:4px}#controls button{font-size:13px;padding:6px 8px}header{height:auto;flex-wrap:wrap;gap:6px;padding:10px 16px}#summary{margin:0;width:100%}main{display:block}aside{position:static;height:338px;border:0}nav{gap:6px;padding:10px 14px}section{height:62dvh}#list button{min-height:39px;padding:6px 14px}}
 </style>
 <header>
 <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#007769"/><path d="M7 6H25V10H18V22H25V26H7V22H14V10H7Z" fill="white"/></svg>
@@ -70,6 +90,7 @@ hr{border:none;border-top:1px solid var(--line);margin:18px 0}
 <nav>
 <div class="row"><h2>Каталог сечений</h2><span id="count"></span></div>
 <select id="family" aria-label="Группа сечений"></select>
+<select id="standard" aria-label="ГОСТ" hidden></select>
 <select id="subclass" aria-label="Подкласс" hidden></select>
 <input type="search" id="search" aria-label="Поиск по всему каталогу" placeholder="Поиск по базе · 30Б1, 80×40×3">
 </nav>
@@ -78,7 +99,13 @@ hr{border:none;border-top:1px solid var(--line);margin:18px 0}
 <section>
 <div class="row" id="heading">
 <div><h1 id="title"></h1><div id="source"></div></div>
+<div class="row" id="controls">
+<div class="switch" role="group" aria-label="Вид каталога"><button id="sectionView" aria-pressed="true">Сечение</button><button id="tableView" aria-pressed="false">Таблица</button></div>
 <div class="switch" id="forms"><button id="original">Исходная</button><button id="simple">Упрощённая</button></div>
+</div>
+</div>
+<div id="sheet" tabindex="0" aria-label="Таблица сечений">
+<table aria-label="Размеры и геометрические характеристики"><thead><tr id="columns"></tr></thead><tbody id="profiles"></tbody></table>
 </div>
 <div id="board">
 <svg id="drawing" role="img"></svg>
@@ -92,7 +119,7 @@ hr{border:none;border-top:1px solid var(--line);margin:18px 0}
 <hr>
 <h2>Характеристики</h2>
 <div id="values"></div>
-<p class="hint">Координаты центра тяжести отсчитаны от центра габарита. Ось y направлена вправо, z — вверх.</p>
+<p class="hint">Координаты центра тяжести и статические моменты отсчитаны от центра габарита. Ось y направлена вправо, z — вверх.</p>
 <p class="hint" id="note"></p>
 </article>
 </main>
@@ -100,37 +127,66 @@ hr{border:none;border-top:1px solid var(--line);margin:18px 0}
 'use strict';
 const groups=__CATALOGUE__;
 const el=id=>document.getElementById(id);
-const fmt=(n,d=3)=>(Number(n.toFixed(d))||0).toLocaleString('ru-RU',{maximumFractionDigits:d});
+const numbers=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:3});
+const fmt=n=>n==null?'—':numbers.format(Number(n.toFixed(3))||0);
 const normalize=s=>s.toLowerCase().replace(/\s/g,'').replace(/[xх*]/g,'×').replace(/,/g,'.');
 const options=el('family'), list=el('list'), search=el('search'), drawing=el('drawing');
-const subclasses=el('subclass');
-function setFamily(index){
-  options.value=index;
-  const g=groups[index];
-  search.placeholder='Поиск по базе · 30Б1, 80×40×3';
-  subclasses.replaceChildren(new Option('Все подклассы · '+g.rows.length,''));
-  subclasses.hidden=!g.subclasses?.length;
-  for(const s of g.subclasses||[]){
-    const count=g.rows.filter(row=>row.subclass===s.code).length;
-    subclasses.add(new Option(s.code+' · '+s.label+' · '+count,s.code));
-  }
-}
-const entries=groups.flatMap((g,index)=>{
-  options.add(new Option(g.label+' · '+g.rows.length,index));
+const subclasses=el('subclass'), standard=el('standard');
+const sheet=el('sheet'), body=el('profiles');
+const families=[...new Set(groups.map(g=>g.family||g.label))];
+const entries=groups.flatMap(g=>{
+  const index=families.indexOf(g.family||g.label);
   return g.rows.map(row=>{
     const series=g.subclasses?.find(s=>s.code===row.subclass);
     return {g,index,row,series,key:normalize([g.label,g.standard||'',series?.label||'',row.name].join(' '))};
   });
 });
+families.forEach((_,index)=>{
+  const rows=entries.filter(x=>x.index===index);
+  options.add(new Option(rows[0].g.label+' · '+rows.length,index));
+});
+function setFamily(index){
+  options.value=index;
+  const standards=[...new Set(entries.filter(x=>x.index===index).map(x=>x.g.standard).filter(Boolean))];
+  standard.replaceChildren();
+  standard.hidden=!standards.length;
+  if(standards.length>1)standard.add(new Option('Все ГОСТы',''));
+  for(const name of standards)standard.add(new Option(name,name));
+  setSubclasses();
+}
+function inCatalogue(x){
+  return x.index===+options.value && (!standard.value || x.g.standard===standard.value);
+}
+function setSubclasses(){
+  const rows=entries.filter(inCatalogue);
+  const series=new Map();
+  for(const {series:s} of rows){
+    if(!s)continue;
+    if(!series.has(s.code))series.set(s.code,{label:s.label,count:0});
+    series.get(s.code).count++;
+  }
+  subclasses.replaceChildren(new Option('Все подклассы · '+rows.length,''));
+  subclasses.hidden=!series.size;
+  for(const [code,s] of series)subclasses.add(new Option(code+' · '+s.label+' · '+s.count,code));
+  updatePlaceholder();
+}
+function restrictStandard(){return standard.options.length>1 && !!standard.value}
+function updatePlaceholder(){
+  search.placeholder=subclasses.value?'Поиск в подклассе':restrictStandard()?'Поиск по ГОСТу':'Поиск по базе · 30Б1, 80×40×3';
+  search.setAttribute('aria-label',search.placeholder);
+}
 const rolled=groups.filter(g=>g.standard), total=rolled.reduce((n,g)=>n+g.rows.length,0);
 el('summary').textContent=fmt(total)+' типоразмеров  ·  '+rolled.length+' сортаментов  ·  '+(entries.length-total)+' шаблонов';
 let current=entries.find(x=>x.row.name==='30Б1')||entries[0], simplified=false;
+let items=[], tabular=false, tableDirty=true;
 function refresh(){
   const q=normalize(search.value);
   const code=subclasses.value;
-  const items=entries.filter(x=>{
-    if(code && (x.index!==+options.value || x.row.subclass!==code)) return false;
-    return q?x.key.includes(q):x.index===+options.value;
+  tableDirty=true;
+  items=entries.filter(x=>{
+    if((!q || code || restrictStandard()) && !inCatalogue(x))return false;
+    if(code && x.row.subclass!==code)return false;
+    return !q||x.key.includes(q);
   });
   if(q)items.sort((a,b)=>Number(normalize(b.row.name)===q)-Number(normalize(a.row.name)===q));
   el('count').textContent='Найдено '+items.length;
@@ -138,11 +194,13 @@ function refresh(){
   document.querySelector('section').hidden=!items.length;
   document.querySelector('article').hidden=!items.length;
   if(!items.length){
+    body.replaceChildren();
     list.innerHTML='<p style="padding:0 16px">Совпадений нет. Измените запрос или очистите поиск.</p>';
     return;
   }
   if(q||!items.includes(current)) current=items[0];
   const fragment=document.createDocumentFragment();
+  const multipleStandards=new Set(items.map(x=>x.g.standard)).size>1;
   for(const item of items){
     const {row,g}=item, btn=document.createElement('button');
     const [[y,z],[Y,Z]]=row.original.bounds;
@@ -150,33 +208,103 @@ function refresh(){
     btn.append(document.createTextNode(row.name));
     if(g.standard){
       const detail=document.createElement('small');
-      detail.textContent=q?g.label:(row.dims.s?fmt(row.dims.h)+' × '+fmt(row.dims.b):'');
+      detail.textContent=multipleStandards?g.standard:(q?g.label:(row.dims.s?fmt(row.dims.h)+' × '+fmt(row.dims.b):''));
       btn.append(detail);
     }
     btn.setAttribute('aria-pressed',item===current);
-    btn.onclick=()=>{
-      list.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed',false);
-      btn.setAttribute('aria-pressed',true);
-      current=item;
-      show();
-    };
+    btn.onclick=()=>selectItem(item,false);
     fragment.append(btn);
   }
   list.append(fragment);
-  const selected=list.querySelector('[aria-pressed=true]');
-  list.scrollTop=selected.getBoundingClientRect().top-list.getBoundingClientRect().top-list.clientHeight/2+selected.offsetHeight/2;
+  reveal(list,list.querySelector('[aria-pressed=true]'));
   show();
 }
 options.onchange=()=>{setFamily(+options.value);search.value='';refresh()};
+standard.onchange=()=>{setSubclasses();search.value='';refresh()};
 subclasses.onchange=()=>{
   search.value='';
-  search.placeholder=subclasses.value?'Поиск в подклассе':'Поиск по базе · 30Б1, 80×40×3';
+  updatePlaceholder();
   refresh();
 };
 search.oninput=refresh;
-el('simple').onclick=()=>{simplified=true;show()};
-el('original').onclick=()=>{simplified=false;show()};
-function geometry(){return simplified&&current.row.simple||current.row.original}
+el('simple').onclick=()=>{simplified=true;tableDirty=true;show()};
+el('original').onclick=()=>{simplified=false;tableDirty=true;show()};
+function geometry(row=current.row){return simplified&&row.simple||row.original}
+function setView(value){
+  tabular=value;
+  document.querySelector('main').classList.toggle('tabular',value);
+  el('sectionView').setAttribute('aria-pressed',!value);
+  el('tableView').setAttribute('aria-pressed',value);
+  show();
+}
+el('tableView').onclick=()=>setView(true);
+el('sectionView').onclick=()=>setView(false);
+function reveal(container,node,top=0){
+  const y=node.getBoundingClientRect().top-container.getBoundingClientRect().top;
+  if(y<top || y+node.offsetHeight>container.clientHeight){
+    container.scrollTop+=y-(container.clientHeight+top-node.offsetHeight)/2;
+  }
+}
+function selectItem(item,fromTable){
+  list.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed',false);
+  current=item;
+  const button=list.children[items.indexOf(item)];
+  button.setAttribute('aria-pressed',true);
+  if(fromTable)reveal(list,button);
+  show();
+}
+
+const dimKeys=['h','b','d','s','t','R','r','i_pct'];
+function properties(p){
+  return [['A',p.a,'мм²'],['y<sub>c</sub>',p.c[0],'мм'],['z<sub>c</sub>',p.c[1],'мм'],
+    ['I<sub>y</sub>',p.i[0],'мм⁴'],['I<sub>z</sub>',p.i[1],'мм⁴'],['I<sub>yz</sub>',p.i[2],'мм⁴'],
+    ['i<sub>y</sub>',p.r[0],'мм'],['i<sub>z</sub>',p.r[1],'мм'],
+    ['W<sub>y−</sub>',p.w[0][0],'мм³'],['W<sub>y+</sub>',p.w[0][1],'мм³'],['W<sub>z−</sub>',p.w[1][0],'мм³'],['W<sub>z+</sub>',p.w[1][1],'мм³'],
+    ['I₁',p.principal[0],'мм⁴'],['I₂',p.principal[1],'мм⁴'],['α',p.angle,'°'],
+    ['S<sub>y</sub>',p.statics[0],'мм³'],['S<sub>z</sub>',p.statics[1],'мм³']];
+}
+function rebuildTable(){
+  const columns=[];
+  if(items.some(x=>x.index!==items[0].index))columns.push(['Семейство','',x=>x.g.label]);
+  if(items.some(x=>x.g.standard!==items[0].g.standard)){
+    columns.push(['ГОСТ','',x=>x.g.standard?.replace('ГОСТ ','')||'—']);
+  }
+  if(items.some(x=>x.series))columns.push(['Серия','',x=>x.series?.code||'—']);
+  if(simplified && items.some(x=>!x.row.simple) && items.some(x=>x.row.simple)){
+    columns.push(['Форма','',x=>x.row.simple?'Упрощённая':'Исходная']);
+  }
+  for(const key of dimKeys){
+    if(items.some(x=>key in x.row.dims)){
+      const slope=key==='i_pct';
+      columns.push([slope?'i':key,slope?'%':'мм',x=>fmt(x.row.dims[key])]);
+    }
+  }
+  const header=el('columns');
+  const labels=columns.map(([key,u])=>[key,u]).concat(properties(geometry()).map(([key,,u])=>[key,u]));
+  header.innerHTML='<th scope="col">Профиль</th>'+labels.map(([key,u])=>{
+    return '<th scope="col">'+(u?'<i>'+key+'</i><small>'+u+'</small>':key)+'</th>';
+  }).join('');
+  const fragment=document.createDocumentFragment();
+  for(const item of items){
+    const tr=document.createElement('tr');
+    const btn=document.createElement('button');
+    btn.textContent=item.row.name;
+    tr.insertCell().append(btn);
+    for(const [,,value] of columns)tr.insertCell().textContent=value(item);
+    for(const [,value] of properties(geometry(item.row)))tr.insertCell().textContent=fmt(value);
+    tr.onclick=()=>selectItem(item,true);
+    fragment.append(tr);
+  }
+  body.replaceChildren(fragment);
+  tableDirty=false;
+}
+function showTable(){
+  if(tableDirty)rebuildTable();
+  body.querySelector('[aria-selected=true]')?.removeAttribute('aria-selected');
+  const selected=body.rows[items.indexOf(current)];
+  selected.setAttribute('aria-selected',true);
+  reveal(sheet,selected,el('columns').offsetHeight);
+}
 function show(){
   const {row,g,index}=current, p=geometry();
   if(+options.value!==index)setFamily(index);
@@ -184,18 +312,15 @@ function show(){
   el('source').textContent=g.standard||g.label+' · пример шаблона';
   if(current.series)el('source').textContent+=' · '+current.series.label;
   drawing.setAttribute('aria-label',el('title').textContent);
-  el('forms').hidden=!row.simple;
+  el('forms').hidden=tabular ? !items.some(x=>x.row.simple) : !row.simple;
   el('simple').setAttribute('aria-pressed',simplified);
   el('original').setAttribute('aria-pressed',!simplified);
+  if(tabular){showTable();return}
   el('parts').textContent=p.parts?'Прямоугольников · '+p.parts.length:'';
   el('dimtitle').textContent=p.parts?'Исходные размеры, мм':'Размеры, мм';
-  el('dimensions').innerHTML=['h','b','d','s','t','R','r','i_pct'].filter(k=>k in row.dims)
+  el('dimensions').innerHTML=dimKeys.filter(k=>k in row.dims)
     .map(k=>'<div><i>'+(k==='i_pct'?'i, %':k)+'</i><b>'+fmt(row.dims[k])+'</b></div>').join('');
-  const values=[['A',p.a,'мм²'],['y<sub>c</sub>',p.c[0],'мм'],['z<sub>c</sub>',p.c[1],'мм'],
-    ['I<sub>y</sub>',p.i[0],'мм⁴'],['I<sub>z</sub>',p.i[1],'мм⁴'],['I<sub>yz</sub>',p.i[2],'мм⁴'],
-    ['i<sub>y</sub>',p.r[0],'мм'],['i<sub>z</sub>',p.r[1],'мм'],
-    ['W<sub>y−</sub>',p.w[0][0],'мм³'],['W<sub>y+</sub>',p.w[0][1],'мм³'],['W<sub>z−</sub>',p.w[1][0],'мм³'],['W<sub>z+</sub>',p.w[1][1],'мм³'],
-    ['I₁',p.principal[0],'мм⁴'],['I₂',p.principal[1],'мм⁴'],['α',p.angle,'°']];
+  const values=properties(p);
   el('values').innerHTML=values.map(([k,v,u])=>'<div><i>'+k+'</i><span>'+(v==null?'—':fmt(v))+'</span><small>'+u+'</small></div>').join('');
   el('note').textContent=p.parts?'Расчёт по прямоугольникам без радиусов и уклонов.':'Характеристики вычислены по контуру библиотекой RConcrete Sections.';
   fit();
@@ -203,6 +328,7 @@ function show(){
 let zoom=1, dx=0, dy=0, drag=null;
 function fit(){zoom=1; dx=dy=0; draw()}
 function draw(){
+  if(tabular)return;
   const p=geometry(), w=drawing.clientWidth, h=drawing.clientHeight;
   const [[y,z],[Y,Z]]=p.bounds, b=Y-y, height=Z-z;
   const dims=el('sizes').checked;
