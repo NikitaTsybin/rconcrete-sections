@@ -116,3 +116,40 @@ fn open_contour_rejected_and_arc_orientation_independent() {
         near(p.inertia[1], 1250. * PI);
     }
 }
+
+#[test]
+fn profiles_by_subclass() {
+    for f in Family::ALL {
+        let classes = f.subclasses();
+        let counts: Vec<_> = classes
+            .iter()
+            .map(|c| (c.code, c.profiles().count()))
+            .collect();
+        let expected: &[(&str, usize)] = match f {
+            Family::Beam => &[
+                ("Б", 49),
+                ("Ш", 74),
+                ("К", 89),
+                ("С", 14),
+                ("ДБ", 77),
+                ("ДК", 37),
+                ("У", 17),
+            ],
+            Family::Channel => &[("У", 18), ("П", 18), ("Э", 16), ("Л", 9), ("С", 17)],
+            _ => &[],
+        };
+        assert_eq!(counts, expected);
+        for p in f.profiles() {
+            assert_eq!(p.subclass().is_none(), classes.is_empty(), "{}", p.name);
+        }
+    }
+    for (name, code) in [("16аУ", "У"), ("18аП", "П"), ("14Са", "С"), ("30Сб", "С")] {
+        assert_eq!(
+            Family::Channel.find(name).unwrap().subclass().unwrap().code,
+            code
+        );
+    }
+    let beam = Family::Beam.find("13С1").unwrap().subclass().unwrap();
+    let channel = Family::Channel.find("8С").unwrap().subclass().unwrap();
+    assert_ne!(beam, channel);
+}

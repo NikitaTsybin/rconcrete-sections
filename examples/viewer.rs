@@ -87,12 +87,16 @@ fn catalogue() -> Result<Vec<Value>, String> {
                 }
                 _ => json!({"h":p.h,"b":p.b,"t":p.t,"R":p.root,"r":p.toe}),
             };
-            rows.push(
-                entry(&p.name, dims, Shape::Rolled(p.clone()))
-                    .map_err(|e| format!("{} {}: {e}", f.label(), p.name))?,
-            );
+            let mut row = entry(&p.name, dims, Shape::Rolled(p.clone()))
+                .map_err(|e| format!("{} {}: {e}", f.label(), p.name))?;
+            if let Some(class) = p.subclass() {
+                row["subclass"] = json!(class.code);
+            } else if !f.subclasses().is_empty() {
+                return Err(format!("Неизвестный подкласс {} {}", f.label(), p.name));
+            }
+            rows.push(row);
         }
-        groups.push(json!({"label":f.label(),"standard":f.standard(),"rows":rows}));
+        groups.push(json!({"label":f.label(),"standard":f.standard(),"subclasses":f.subclasses(),"rows":rows}));
     }
     for (source, label) in [
         ("standard", "Простые фигуры"),

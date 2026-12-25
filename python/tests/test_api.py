@@ -67,3 +67,20 @@ def test_bad_input():
         rs.properties([[0, 0], [1, 1], [1, 0], [0, 1]])
     with pytest.raises(ValueError):
         rs.profile("ibeam", "unknown")
+
+
+def test_subclasses():
+    assert sum(s.count for s in rs.subclasses("ibeam")) == len(rs.catalog("ibeam"))
+    wide = rs.catalog("ibeam", subclass="ш")
+    assert len(wide) == 74
+    assert set(wide.to_dataframe()["subclass"]) == {"Ш"}
+    columns = rs.catalog("ibeam", subclass="К")
+    assert len(columns) == 89
+    assert all("ДК" not in p.name for p in columns)
+    assert rs.profile("channel", "16аП").subclass == "П"
+    assert rs.profile("channel", "30Сб").subclass == "С"
+    assert rs.subclasses("box") == ()
+    assert rs.catalog("round")[0].subclass is None
+    assert rs.standard("rectangle", b=20, h=10).subclass is None
+    with pytest.raises(ValueError):
+        rs.catalog("channel", subclass="Ш")

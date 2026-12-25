@@ -23,6 +23,13 @@ class Family:
 
 
 @dataclass(frozen=True, slots=True)
+class Subclass:
+    code: str
+    label: str
+    count: int
+
+
+@dataclass(frozen=True, slots=True)
 class Properties:
     """Центральные моменты в мм⁴, моменты сопротивления в мм³."""
     A: float
@@ -186,6 +193,11 @@ class Profile:
     dimensions: Mapping[str, float]
     _handle: _core.Handle = field(repr=False, compare=False)
 
+    @property
+    def subclass(self) -> str | None:
+        """Код серии сортамента, если она предусмотрена."""
+        return self._handle.subclass()
+
     def properties(self, *, center: Point = (0, 0), angle: float = 0,
                    simplified: bool = False) -> Properties:
         """Характеристики исходных кривых. center задаёт центр габарита."""
@@ -233,7 +245,7 @@ class Catalog(Sequence[Profile]):
         import pandas as pd
         rows = []
         for p in self:
-            row = {"family": p.family, "name": p.name, "standard": p.standard,
+            row = {"family": p.family, "name": p.name, "standard": p.standard, "subclass": p.subclass,
                    **p.dimensions}
             if include_properties:
                 row.update(p.properties().as_dict())
@@ -250,8 +262,14 @@ def _rolled(family: str, handle: _core.Handle) -> Profile:
     return Profile("rolled", family, name, standard_name, MappingProxyType(dimensions), handle)
 
 
-def catalog(family: str) -> Catalog:
-    return Catalog(family, tuple(_rolled(family, p) for p in _core.catalog(family)))
+def subclasses(family: str) -> tuple[Subclass, ...]:
+    """Доступные серии и количество профилей в каждой из них."""
+    return tuple(Subclass(*row) for row in _core.subclasses(family))
+
+
+def catalog(family: str, *, subclass: str | None = None) -> Catalog:
+    """Все профили семейства или только указанная серия, например subclass="Ш"."""
+    return Catalog(family, tuple(_rolled(family, p) for p in _core.catalog(family, subclass)))
 
 
 def profile(family: str, name: str) -> Profile:

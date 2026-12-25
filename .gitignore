@@ -4,6 +4,7 @@
 /python/Cargo.lock
 __pycache__/
 *.pyd
+*.pdb
 *.so
 .ipynb_checkpoints/
 .venv/

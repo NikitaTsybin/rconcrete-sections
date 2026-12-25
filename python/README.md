@@ -21,6 +21,10 @@ import rconcrete_sections as rs
 print(rs.templates())  # Названия и размеры стандартных и параметрических форм
 print(rs.families())   # Семейства сортамента, ГОСТ и число строк
 beams = rs.catalog("ibeam")
+print(rs.subclasses("ibeam"))  # Код, название и число типоразмеров
+wide = rs.catalog("ibeam", subclass="Ш")
+special = rs.catalog("channel", subclass="С")
+print(special[0].subclass)  # С
 p = rs.profile("ibeam", "30Б1")
 print(p.name, p.standard, dict(p.dimensions))
 g = p.properties()

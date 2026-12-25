@@ -38,6 +38,15 @@ fn families() -> Vec<(&'static str, &'static str, &'static str, usize)> {
         .collect()
 }
 
+#[pyfunction]
+fn subclasses(code: &str) -> PyResult<Vec<(&'static str, &'static str, usize)>> {
+    Ok(family(code)?
+        .subclasses()
+        .iter()
+        .map(|s| (s.code, s.label, s.profiles().count()))
+        .collect())
+}
+
 fn values(p: Properties) -> Values {
     let [iy, iz, iyz] = p.inertia;
     let [[wy_lo, wy_hi], [wz_lo, wz_hi]] = p.moduli;
@@ -134,6 +143,13 @@ struct Handle {
 
 #[pymethods]
 impl Handle {
+    fn subclass(&self) -> Option<&'static str> {
+        match &self.shape {
+            Shape::Rolled(p) => p.subclass().map(|s| s.code),
+            _ => None,
+        }
+    }
+
     fn metadata(&self) -> PyResult<(String, &'static str, BTreeMap<&'static str, f64>)> {
         let Shape::Rolled(p) = &self.shape else {
             return Err(PyValueError::new_err("Требуется профиль сортамента"));
@@ -199,11 +215,24 @@ impl Handle {
     }
 }
 
-#[pyfunction]
-fn catalog(code: &str) -> PyResult<Vec<Handle>> {
-    Ok(family(code)?
-        .profiles()
+#[pyfunction(signature=(code, subclass=None))]
+fn catalog(code: &str, subclass: Option<&str>) -> PyResult<Vec<Handle>> {
+    let f = family(code)?;
+    let selected = subclass
+        .map(|s| {
+            let key = s.trim().to_uppercase();
+            f.subclasses()
+                .iter()
+                .copied()
+                .find(|c| c.code == key)
+                .ok_or_else(|| {
+                    PyValueError::new_err(format!("В семействе {code} нет подкласса {s}"))
+                })
+        })
+        .transpose()?;
+    Ok(f.profiles()
         .iter()
+        .filter(|p| selected.is_none() || p.subclass() == selected)
         .map(|p| Handle {
             shape: Shape::Rolled(p.clone()),
         })
@@ -301,6 +330,7 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<Handle>()?;
     m.add_function(wrap_pyfunction!(templates, m)?)?;
     m.add_function(wrap_pyfunction!(families, m)?)?;
+    m.add_function(wrap_pyfunction!(subclasses, m)?)?;
     m.add_function(wrap_pyfunction!(catalog, m)?)?;
     m.add_function(wrap_pyfunction!(profile, m)?)?;
     m.add_function(wrap_pyfunction!(create, m)?)?;

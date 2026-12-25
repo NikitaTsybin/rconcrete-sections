@@ -19,6 +19,7 @@ button,input,select{font:inherit;color:inherit;background:white}
 button,select{cursor:pointer}
 input,select{border:1px solid #c9d6dd;border-radius:7px;width:100%;min-width:0;height:37px;padding:0 10px}
 select{font-weight:600}
+#subclass{font-size:13px;font-weight:500;text-overflow:ellipsis}
 input:focus,select:focus,button:focus-visible{outline:2px solid #31b79e;outline-offset:-2px}
 h2{font-size:15px;margin:0;font-weight:600}
 #count{margin-left:auto;color:var(--soft);font-size:13px}
@@ -58,7 +59,7 @@ hr{border:none;border-top:1px solid var(--line);margin:18px 0}
 .hint{margin:14px 0}
 @media(max-width:1100px){main{grid-template-columns:254px minmax(0,1fr) 234px}section,article{padding:14px}#list button{gap:8px}#list button small{font-size:11px}}
 @media(max-width:850px){main{grid-template-columns:240px minmax(0,1fr);height:auto}aside{height:calc(100dvh - 64px);position:sticky;top:0;grid-row:span 2}section{height:75dvh;min-height:470px}article{grid-column:2}#summary{font-size:12px}}
-@media(max-width:610px){header{height:auto;flex-wrap:wrap;gap:6px;padding:10px 16px}#summary{margin:0;width:100%}main{display:block}aside{position:static;height:270px;border:0}nav{gap:6px;padding:10px 14px}section{height:62dvh}#list button{min-height:39px;padding:6px 14px}}
+@media(max-width:610px){header{height:auto;flex-wrap:wrap;gap:6px;padding:10px 16px}#summary{margin:0;width:100%}main{display:block}aside{position:static;height:300px;border:0}nav{gap:6px;padding:10px 14px}section{height:62dvh}#list button{min-height:39px;padding:6px 14px}}
 </style>
 <header>
 <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#007769"/><path d="M7 6H25V10H18V22H25V26H7V22H14V10H7Z" fill="white"/></svg>
@@ -69,6 +70,7 @@ hr{border:none;border-top:1px solid var(--line);margin:18px 0}
 <nav>
 <div class="row"><h2>Каталог сечений</h2><span id="count"></span></div>
 <select id="family" aria-label="Группа сечений"></select>
+<select id="subclass" aria-label="Подкласс" hidden></select>
 <input type="search" id="search" aria-label="Поиск по всему каталогу" placeholder="Поиск по базе · 30Б1, 80×40×3">
 </nav>
 <div id="list"></div>
@@ -101,16 +103,35 @@ const el=id=>document.getElementById(id);
 const fmt=(n,d=3)=>(Number(n.toFixed(d))||0).toLocaleString('ru-RU',{maximumFractionDigits:d});
 const normalize=s=>s.toLowerCase().replace(/\s/g,'').replace(/[xх*]/g,'×').replace(/,/g,'.');
 const options=el('family'), list=el('list'), search=el('search'), drawing=el('drawing');
+const subclasses=el('subclass');
+function setFamily(index){
+  options.value=index;
+  const g=groups[index];
+  search.placeholder='Поиск по базе · 30Б1, 80×40×3';
+  subclasses.replaceChildren(new Option('Все подклассы · '+g.rows.length,''));
+  subclasses.hidden=!g.subclasses?.length;
+  for(const s of g.subclasses||[]){
+    const count=g.rows.filter(row=>row.subclass===s.code).length;
+    subclasses.add(new Option(s.code+' · '+s.label+' · '+count,s.code));
+  }
+}
 const entries=groups.flatMap((g,index)=>{
   options.add(new Option(g.label+' · '+g.rows.length,index));
-  return g.rows.map(row=>({g,index,row,key:normalize([g.label,g.standard||'',row.name].join(' '))}));
+  return g.rows.map(row=>{
+    const series=g.subclasses?.find(s=>s.code===row.subclass);
+    return {g,index,row,series,key:normalize([g.label,g.standard||'',series?.label||'',row.name].join(' '))};
+  });
 });
 const rolled=groups.filter(g=>g.standard), total=rolled.reduce((n,g)=>n+g.rows.length,0);
 el('summary').textContent=fmt(total)+' типоразмеров  ·  '+rolled.length+' сортаментов  ·  '+(entries.length-total)+' шаблонов';
 let current=entries.find(x=>x.row.name==='30Б1')||entries[0], simplified=false;
 function refresh(){
   const q=normalize(search.value);
-  const items=entries.filter(x=>q?x.key.includes(q):x.index===+options.value);
+  const code=subclasses.value;
+  const items=entries.filter(x=>{
+    if(code && (x.index!==+options.value || x.row.subclass!==code)) return false;
+    return q?x.key.includes(q):x.index===+options.value;
+  });
   if(q)items.sort((a,b)=>Number(normalize(b.row.name)===q)-Number(normalize(a.row.name)===q));
   el('count').textContent='Найдено '+items.length;
   list.replaceChildren();
@@ -146,16 +167,22 @@ function refresh(){
   list.scrollTop=selected.getBoundingClientRect().top-list.getBoundingClientRect().top-list.clientHeight/2+selected.offsetHeight/2;
   show();
 }
-options.onchange=()=>{search.value='';refresh()};
+options.onchange=()=>{setFamily(+options.value);search.value='';refresh()};
+subclasses.onchange=()=>{
+  search.value='';
+  search.placeholder=subclasses.value?'Поиск в подклассе':'Поиск по базе · 30Б1, 80×40×3';
+  refresh();
+};
 search.oninput=refresh;
 el('simple').onclick=()=>{simplified=true;show()};
 el('original').onclick=()=>{simplified=false;show()};
 function geometry(){return simplified&&current.row.simple||current.row.original}
 function show(){
   const {row,g,index}=current, p=geometry();
-  options.value=index;
+  if(+options.value!==index)setFamily(index);
   el('title').textContent=g.standard?g.label+' '+row.name:row.name;
   el('source').textContent=g.standard||g.label+' · пример шаблона';
+  if(current.series)el('source').textContent+=' · '+current.series.label;
   drawing.setAttribute('aria-label',el('title').textContent);
   el('forms').hidden=!row.simple;
   el('simple').setAttribute('aria-pressed',simplified);
@@ -231,6 +258,7 @@ el('minus').onclick=()=>magnify(.8);
 el('plus').onclick=()=>magnify(1.25);
 el('axes').onchange=draw;
 el('sizes').onchange=fit;
+setFamily(current.index);
 refresh();
 new ResizeObserver(draw).observe(drawing);
 </script>

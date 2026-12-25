@@ -14,8 +14,80 @@ pub enum Family {
 }
 use Family::*;
 
+/// Серия сортамента. Код имеет смысл только в пределах семейства.
+#[derive(Clone, Copy, PartialEq, Debug, serde::Serialize)]
+pub struct Subclass {
+    pub family: Family,
+    pub code: &'static str,
+    pub label: &'static str,
+}
+
+impl Subclass {
+    const fn new(family: Family, code: &'static str, label: &'static str) -> Self {
+        Self {
+            family,
+            code,
+            label,
+        }
+    }
+
+    pub fn profiles(self) -> impl Iterator<Item = &'static Profile> {
+        self.family
+            .profiles()
+            .iter()
+            .filter(move |p| p.subclass() == Some(self))
+    }
+}
+
+// ГОСТ 35087-2024, раздел 4 и таблица 1. ГОСТ 8240-97, п. 2.1.
+const BEAM_CLASSES: &[Subclass] = &[
+    Subclass::new(Beam, "Б", "Нормальные"),
+    Subclass::new(Beam, "Ш", "Широкополочные"),
+    Subclass::new(Beam, "К", "Колонные"),
+    Subclass::new(Beam, "С", "Свайные"),
+    Subclass::new(Beam, "ДБ", "Дополнительные балочные"),
+    Subclass::new(Beam, "ДК", "Дополнительные колонные"),
+    Subclass::new(Beam, "У", "С уклоном граней полок"),
+];
+const CHANNEL_CLASSES: &[Subclass] = &[
+    Subclass::new(Channel, "У", "С уклоном граней полок"),
+    Subclass::new(Channel, "П", "С параллельными гранями"),
+    Subclass::new(Channel, "Э", "Экономичные"),
+    Subclass::new(Channel, "Л", "Лёгкие"),
+    Subclass::new(Channel, "С", "Специальные"),
+];
+
+impl Profile {
+    /// Определяется по обозначению без изменения формата сохранённых профилей.
+    pub fn subclass(&self) -> Option<Subclass> {
+        let series = self
+            .name
+            .trim_matches(|c: char| c.is_ascii_digit() || matches!(c, ',' | '.'));
+        let code = match self.family {
+            Beam => series, // В том числе 35К1,5 и 40К4,5.
+            // 16аУ, 18аП и специальные 14Са, 20Сб.
+            Channel => series.trim_start_matches('а').trim_end_matches(['а', 'б']),
+            _ => return None,
+        };
+        self.family
+            .subclasses()
+            .iter()
+            .copied()
+            .find(|class| class.code == code)
+    }
+}
+
 impl Family {
     pub const ALL: [Self; 7] = [Beam, Channel, Equal, Unequal, Square, Rect, Round];
+
+    /// Для сортаментов без деления на серии список пуст.
+    pub fn subclasses(self) -> &'static [Subclass] {
+        match self {
+            Beam => BEAM_CLASSES,
+            Channel => CHANNEL_CLASSES,
+            _ => &[],
+        }
+    }
 
     pub fn label(self) -> &'static str {
         match self {
