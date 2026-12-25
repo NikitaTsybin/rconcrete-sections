@@ -8,11 +8,13 @@ description = "RConcrete Sections — каталог и геометрическ
 readme = "README.md"
 
 [features]
-default = []
+default = ["precomputed"]
+precomputed = ["dep:serde_json"]
 catalog-direct = ["torsion"]
 torsion = ["dep:spade", "dep:geo"]
 
 [dependencies]
+serde_json = {version = "1", features = ["float_roundtrip"], optional = true}
 spade = {version = "=2.15.1", optional = true}
 geo = {version = "=0.33.1", default-features = false, optional = true}
 serde = { version = "1", features = ["derive"] }

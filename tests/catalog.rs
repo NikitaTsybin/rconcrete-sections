@@ -153,3 +153,19 @@ fn profiles_by_subclass() {
     let channel = Family::Channel.find("8С").unwrap().subclass().unwrap();
     assert_ne!(beam, channel);
 }
+
+#[cfg(feature = "precomputed")]
+#[test]
+fn stored_values_require_the_same_section_and_form() {
+    let beam = Family::Beam.find("30Б1").unwrap();
+    let v = beam.precomputed(Original).unwrap();
+    assert_eq!(v.it, 85196.42852393199);
+    assert!(v.i_omega.is_some());
+    assert_ne!(v.it, beam.precomputed(Simplified).unwrap().it);
+    let mut modified = beam.clone();
+    modified.root += 0.1;
+    assert!(modified.precomputed(Original).is_none());
+    let tube = &Family::Round.profiles()[0];
+    assert_eq!(tube.precomputed(Original).unwrap().i_omega, None);
+    assert!(tube.precomputed(Simplified).is_none());
+}

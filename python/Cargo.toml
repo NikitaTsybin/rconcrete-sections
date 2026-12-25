@@ -11,5 +11,5 @@ name = "_core"
 crate-type = ["cdylib"]
 
 [dependencies]
-sections = { package = "rconcrete-sections", path = "..", features = ["torsion"] }
+sections = { package = "rconcrete-sections", path = "..", features = ["torsion", "precomputed"] }
 pyo3 = { version = "0.27.2", features = ["extension-module", "abi3-py310"] }

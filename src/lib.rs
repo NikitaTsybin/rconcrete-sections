@@ -1,4 +1,8 @@
 //! RConcrete Sections. Координаты [y,z] в мм, положительный поворот от y к z.
+#[cfg(feature = "precomputed")]
+mod precomputed;
+#[cfg(feature = "precomputed")]
+pub use precomputed::Precomputed;
 mod properties;
 pub mod rolled;
 mod shapes;

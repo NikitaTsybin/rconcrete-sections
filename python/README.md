@@ -13,6 +13,24 @@ python -m jupyterlab examples/sections.ipynb
 
 Для установки без блокнота достаточно `python -m pip install .`. При изменении Rust-кода расширение нужно собрать заново. Исходники примера находятся в [sections.ipynb](../examples/sections.ipynb).
 
+## Готовые значения из просмотрщика
+
+```python
+import rconcrete_sections as rs
+
+p = rs.profile("ibeam", "30Б1")
+v = p.precomputed()
+if v is not None:
+    print(v.It, v.Iomega, v.kappa_y, v.kappa_z)
+    print(v.Asy, v.Asz, v.ys, v.zs, v.compliance)
+
+simple = p.precomputed(simplified=True)
+table = rs.catalog("channel").to_dataframe(include_precomputed=True)
+print(table[["name", "It", "Iomega", "kappa_y", "kappa_z"]])
+```
+
+`precomputed()` возвращает сохранённые значения для локальных осей при ν = 0. Поля `elements` и `target` показывают фактическое и целевое число КЭ. Изменения при сгущении сетки выражены в долях. Для аналитического It поле `change_It` пустое. При отсутствии данных для заданных размеров и формы весь результат равен `None`. Для другого ν, поворота или иной сетки явно вызовите `shear()`. Методы чтения не запускают МКЭ.
+
 ## Выбор сечения
 
 ```python

@@ -128,6 +128,20 @@ fn shear_data(t: Shear) -> (ShearData, ShearData) {
     (shear_sample(t.result), shear_sample(t.coarse))
 }
 
+type Stored = (
+    f64,
+    Option<f64>,
+    Pair,
+    Pair,
+    (f64, f64, f64),
+    Pair,
+    usize,
+    bool,
+    [Option<f64>; 4],
+    f64,
+    usize,
+);
+
 fn form(simple: bool) -> Representation {
     if simple {
         Representation::Simplified
@@ -143,6 +157,22 @@ struct Handle {
 
 #[pymethods]
 impl Handle {
+    fn precomputed(&self, simple: bool) -> Option<Stored> {
+        let v = self.shape.precomputed(form(simple))?;
+        Some((
+            v.it,
+            v.i_omega,
+            v.kappa.into(),
+            v.shear_areas.into(),
+            v.compliance.into(),
+            v.center.into(),
+            v.elements,
+            v.analytical_it,
+            v.changes,
+            sections::Precomputed::NU,
+            sections::Precomputed::TARGET,
+        ))
+    }
     fn subclass(&self) -> Option<&'static str> {
         match &self.shape {
             Shape::Rolled(p) => p.subclass().map(|s| s.code),

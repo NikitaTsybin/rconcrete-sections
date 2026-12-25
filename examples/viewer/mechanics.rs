@@ -5,9 +5,9 @@ use std::path::Path;
 
 pub struct Job {
     key: Key,
-    #[cfg(feature = "torsion")]
+    #[cfg(any(feature = "torsion", all(test, feature = "precomputed")))]
     shape: Shape,
-    #[cfg(feature = "torsion")]
+    #[cfg(any(feature = "torsion", all(test, feature = "precomputed")))]
     form: Representation,
 }
 
@@ -39,9 +39,9 @@ pub fn register(
     );
     jobs.push(Job {
         key,
-        #[cfg(feature = "torsion")]
+        #[cfg(any(feature = "torsion", all(test, feature = "precomputed")))]
         shape: shape.clone(),
-        #[cfg(feature = "torsion")]
+        #[cfg(any(feature = "torsion", all(test, feature = "precomputed")))]
         form,
     });
     index
@@ -138,7 +138,7 @@ fn read(file: &Path) -> Result<Results, Box<dyn std::error::Error>> {
 }
 
 pub fn attach(groups: &mut [Value], jobs: &[Job]) -> Result<(), Box<dyn std::error::Error>> {
-    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/viewer/results.jsonl");
+    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("data/mechanics.jsonl");
     if std::env::args().any(|a| a == "--compute") {
         #[cfg(feature = "torsion")]
         run(jobs, &file)?;
@@ -163,6 +163,13 @@ pub fn attach(groups: &mut [Value], jobs: &[Job]) -> Result<(), Box<dyn std::err
                         .as_u64()
                         .unwrap() as usize;
                     if let Some(m) = results.get(&jobs[i].key) {
+                        #[cfg(all(test, feature = "precomputed"))]
+                        assert_eq!(
+                            json!(jobs[i].shape.precomputed(jobs[i].form)),
+                            *m,
+                            "{:?}",
+                            jobs[i].key
+                        );
                         view["mech"] = m.clone();
                         if m.get("k").is_some() {
                             count += 1;

@@ -185,6 +185,37 @@ def _ring(points: Coordinates) -> list[Point]:
 
 
 @dataclass(frozen=True, slots=True)
+class Precomputed:
+    """Сохранённые характеристики для локальных осей. Размеры в мм."""
+    It: float
+    Iomega: float | None
+    kappa_y: float
+    kappa_z: float
+    Asy: float
+    Asz: float
+    Cyy: float
+    Czz: float
+    Cyz: float
+    ys: float
+    zs: float
+    elements: int
+    analytical_It: bool
+    change_It: float | None
+    change_Iomega: float | None
+    change_kappa_y: float
+    change_kappa_z: float
+    nu: float
+    target: int
+
+    @property
+    def compliance(self) -> tuple[Point, Point]:
+        return ((self.Cyy, self.Cyz), (self.Cyz, self.Czz))
+
+    def as_dict(self) -> dict:
+        return asdict(self)
+
+
+@dataclass(frozen=True, slots=True)
 class Profile:
     source: str
     family: str
@@ -197,6 +228,14 @@ class Profile:
     def subclass(self) -> str | None:
         """Код серии сортамента, если она предусмотрена."""
         return self._handle.subclass()
+
+    def precomputed(self, *, simplified: bool = False) -> Precomputed | None:
+        """Характеристики из каталога или None. Пересчёт не запускается."""
+        data = self._handle.precomputed(simplified)
+        if data is None:
+            return None
+        it, iw, k, areas, c, sc, n, analytic, changes, nu, target = data
+        return Precomputed(it, iw, *k, *areas, *c, *sc, n, analytic, *changes, nu, target)
 
     def properties(self, *, center: Point = (0, 0), angle: float = 0,
                    simplified: bool = False) -> Properties:
@@ -240,7 +279,8 @@ class Catalog(Sequence[Profile]):
             return Catalog(self.family, self._rows[index])
         return self._rows[index]
 
-    def to_dataframe(self, *, include_properties: bool = False):
+    def to_dataframe(self, *, include_properties: bool = False,
+                     include_precomputed: bool = False, simplified: bool = False):
         """Таблица pandas с размерами и при необходимости характеристиками."""
         import pandas as pd
         rows = []
@@ -248,7 +288,11 @@ class Catalog(Sequence[Profile]):
             row = {"family": p.family, "name": p.name, "standard": p.standard, "subclass": p.subclass,
                    **p.dimensions}
             if include_properties:
-                row.update(p.properties().as_dict())
+                row.update(p.properties(simplified=simplified).as_dict())
+            if include_precomputed:
+                saved = p.precomputed(simplified=simplified)
+                row.update(saved.as_dict() if saved is not None
+                           else dict.fromkeys(Precomputed.__annotations__))
             rows.append(row)
         return pd.DataFrame.from_records(rows)
 

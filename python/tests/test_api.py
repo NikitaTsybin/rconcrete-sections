@@ -84,3 +84,29 @@ def test_subclasses():
     assert rs.standard("rectangle", b=20, h=10).subclass is None
     with pytest.raises(ValueError):
         rs.catalog("channel", subclass="Ш")
+
+
+def test_precomputed():
+    p = rs.profile("ibeam", "30Б1")
+    stored = p.precomputed()
+    assert stored.nu == 0 and stored.target == 2400
+    assert stored.It == 85196.42852393199
+    assert stored.Iomega is not None
+    assert stored.It != p.precomputed(simplified=True).It
+    assert stored.Asy * stored.Cyy == pytest.approx(1)
+    assert stored.kappa_y == pytest.approx(0.53108674)
+    assert rs.standard("rectangle", b=140, h=200).precomputed().kappa_z == pytest.approx(5/6)
+    assert rs.standard("rectangle", b=141, h=200).precomputed() is None
+    assert rs.parametric("ibeam", **p.dimensions).precomputed() is None
+    assert rs.catalog("round")[0].precomputed().Iomega is None
+    assert rs.catalog("round")[0].precomputed(simplified=True) is None
+
+
+def test_precomputed_table():
+    beams = rs.catalog("ibeam")[:5]
+    frame = beams.to_dataframe(include_precomputed=True, include_properties=True, simplified=True)
+    assert frame["It"].tolist() == [p.precomputed(simplified=True).It for p in beams]
+    assert frame["A"].iloc[0] == beams[0].properties(simplified=True).A
+    assert "It" not in beams.to_dataframe()
+    missing = rs.catalog("round")[:3].to_dataframe(include_precomputed=True, simplified=True)
+    assert missing["It"].isna().all()
