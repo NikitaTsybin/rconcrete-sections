@@ -30,6 +30,12 @@ class CatalogInfo:
     family: str
     standard: str
     count: int
+    standard_id: str
+    revision: int | None
+    table: str
+    source: str
+    source_table: str
+    primary: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -238,6 +244,10 @@ class Profile:
     _handle: _core.Handle = field(repr=False, compare=False)
 
     @property
+    def catalog_id(self) -> str | None:
+        return self._handle.catalog_id()
+
+    @property
     def subclass(self) -> str | None:
         """Код серии сортамента, если она предусмотрена."""
         return self._handle.subclass()
@@ -298,7 +308,7 @@ class Catalog(Sequence[Profile]):
         import pandas as pd
         rows = []
         for p in self:
-            row = {"family": p.family, "name": p.name, "standard": p.standard, "subclass": p.subclass,
+            row = {"family": p.family, "name": p.name, "standard": p.standard, "catalog_id": p.catalog_id, "subclass": p.subclass,
                    **p.dimensions}
             if include_properties:
                 row.update(p.properties(simplified=simplified).as_dict())
@@ -319,23 +329,38 @@ def _rolled(family: str, handle: _core.Handle) -> Profile:
     return Profile("rolled", family, name, standard_name, MappingProxyType(dimensions), handle)
 
 
-def catalogs() -> tuple[CatalogInfo, ...]:
-    """Все зарегистрированные сортаменты с постоянными идентификаторами."""
-    return tuple(CatalogInfo(*row) for row in _core.catalogs())
+def catalogs(family: str | None = None) -> tuple[CatalogInfo, ...]:
+    """Доступные редакции, их источники и таблицы сортаментов."""
+    return tuple(CatalogInfo(*row) for row in _core.catalogs()
+                 if family is None or row[1] == family)
 
 
-def subclasses(family: str, *, catalog_id: str | None = None) -> tuple[Subclass, ...]:
-    """Доступные серии и количество профилей в каждой из них."""
-    return tuple(Subclass(*row) for row in _core.subclasses(family, catalog_id))
+def _select(family: str, standard: str | None, catalog_id: str | None) -> str | None:
+    if standard is None:
+        return catalog_id
+    if catalog_id is not None:
+        raise ValueError("Укажите один из параметров standard или catalog_id")
+    return _core.standard_catalog(family, standard)
 
 
-def catalog(family: str, *, subclass: str | None = None, catalog_id: str | None = None) -> Catalog:
-    """Все профили семейства или только указанная серия, например subclass="Ш"."""
-    return Catalog(family, tuple(_rolled(family, p) for p in _core.catalog(family, subclass, catalog_id)))
+def subclasses(family: str, *, standard: str | None = None,
+               catalog_id: str | None = None) -> tuple[Subclass, ...]:
+    """Подклассы выбранной редакции."""
+    selected = _select(family, standard, catalog_id)
+    return tuple(Subclass(*row) for row in _core.subclasses(family, selected))
 
 
-def profile(family: str, name: str, *, catalog_id: str | None = None) -> Profile:
-    return _rolled(family, _core.profile(family, name, catalog_id))
+def catalog(family: str, *, standard: str | None = None, subclass: str | None = None,
+            catalog_id: str | None = None) -> Catalog:
+    """Все профили редакции или только указанная серия, например subclass="Ш"."""
+    selected = _select(family, standard, catalog_id)
+    return Catalog(family, tuple(_rolled(family, p) for p in _core.catalog(family, subclass, selected)))
+
+
+def profile(family: str, name: str, *, standard: str | None = None,
+            catalog_id: str | None = None) -> Profile:
+    """Поиск по семейству, редакции и обозначению профиля."""
+    return _rolled(family, _core.profile(family, name, _select(family, standard, catalog_id)))
 
 
 @dataclass(frozen=True, slots=True)

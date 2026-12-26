@@ -1,4 +1,4 @@
-"""Локальный просмотр редактируемых TSV через генератор RConcrete Sections."""
+"""Локальный просмотр каталогов и шаблонов с отслеживанием изменений."""
 from hashlib import sha256
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -16,7 +16,7 @@ DATA = ROOT / "data"
 def build():
     # Cargo сообщает путь с учётом собственной конфигурации target-dir.
     result = subprocess.run(
-        ["cargo", "build", "--release", "--example", "viewer",
+        ["cargo", "build", "--release", "--no-default-features", "--example", "viewer",
          "--message-format=json-render-diagnostics"],
         cwd=ROOT, stdout=subprocess.PIPE, check=True,
     )
@@ -27,12 +27,17 @@ def build():
     raise RuntimeError("Cargo не сообщил путь к генератору")
 
 
-def revision():
+def revision(manifests_only=False):
     digest = sha256()
-    for path in [TEMPLATE, DATA / "mechanics.jsonl", *sorted(DATA.rglob("*.tsv"))]:
-        digest.update(str(path.relative_to(ROOT)).encode())
+    paths = sorted(DATA.glob("rolled/*/*/catalog.json"))
+    if not manifests_only:
+        paths += [TEMPLATE, *sorted(DATA.rglob("geometry.*")),
+                  *sorted(DATA.rglob("calculation.json")), *sorted(DATA.rglob("calculated.jsonl"))]
+    for path in paths:
+        digest.update(path.relative_to(ROOT).as_posix().encode())
         try:
-            digest.update(path.read_bytes())
+            stat = path.stat()
+            digest.update(f"{stat.st_size}/{stat.st_mtime_ns}".encode())
         except FileNotFoundError:
             digest.update(b"missing")
     return digest.hexdigest()
@@ -42,6 +47,7 @@ class Viewer(ThreadingHTTPServer):
     def __init__(self, exe):
         super().__init__(("127.0.0.1", 0), Handler)
         self.exe = exe
+        self.manifests = revision(True)
         self.lock = Lock()
         self.version = self.page = None
 
@@ -50,6 +56,10 @@ class Viewer(ThreadingHTTPServer):
             version = revision()
             if self.version == version:
                 return self.page
+            manifests = revision(True)
+            if manifests != self.manifests:
+                self.exe = build()
+                self.manifests = manifests
             result = subprocess.run(
                 [self.exe, "--live-json"], cwd=ROOT, timeout=90,
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,

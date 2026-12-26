@@ -1,0 +1,40 @@
+{
+  "id": "gost-8240-97-channel",
+  "family": "channel",
+  "standard_id": "gost-8240-97",
+  "standard": "ГОСТ 8240-97",
+  "title": "Швеллеры",
+  "revision": null,
+  "primary": true,
+  "units": "mm",
+  "table": "1–5",
+  "source": "https://protect.gost.ru/gost/details/83e3d647-9d84-48cd-b105-72378de872a5",
+  "source_table": "https://meganorm.ru/mega_doc/norm/gost_gosudarstvennyj-standart/3/gost_8240-97_shvellery_stalnye_goryachekatanye_sortament_utv.html",
+  "subclasses": [
+    {
+      "code": "У",
+      "label": "С уклоном граней полок",
+      "slope_pct": {
+        "default": 8,
+        "min": 4,
+        "max": 10
+      }
+    },
+    {
+      "code": "П",
+      "label": "С параллельными гранями"
+    },
+    {
+      "code": "Э",
+      "label": "Экономичные"
+    },
+    {
+      "code": "Л",
+      "label": "Лёгкие"
+    },
+    {
+      "code": "С",
+      "label": "Специальные"
+    }
+  ]
+}

@@ -1,21 +1,36 @@
 # Сортамент для построения контуров
 
+## Тип сечения и редакция документа
+
+У проката путь имеет вид `rolled/<тип>/<редакция>/`. Например, [двутавры по ГОСТ 35087-2024](rolled/ibeam/gost-35087-2024/) содержат четыре файла.
+
+| Файл | Содержимое |
+|---|---|
+| [catalog.json](rolled/ibeam/gost-35087-2024/catalog.json) | Обозначение документа и редакции, ссылки на источник, таблица, подклассы и единицы |
+| [geometry.tsv](rolled/ibeam/gost-35087-2024/geometry.tsv) | Исходные размеры и обозначения |
+| [calculation.json](rolled/ibeam/gost-35087-2024/calculation.json) | ID набора, алгоритм, дата расчёта в секундах Unix UTC, параметры двух сеток, шаги дуг, ν и число вариантов |
+| [calculated.jsonl](rolled/ibeam/gost-35087-2024/calculated.jsonl) | Результаты для исходной и упрощённой форм |
+
+В [standard](standard/) и [parametric](parametric/) каждый шаблон имеет собственную папку с размерами примера в `geometry.json` и двумя расчётными файлами. У шаблонов нет нормативного документа. [Правила добавления редакции](../CONTRIBUTING.md).
+
+## Источники
+
 Состояние каталога на 24 декабря 2026 года для РФ. В TSV входят обозначение и геометрия. Справочные массы, площади, моменты инерции и механические свойства в эти данные не входят. Марку стали выбирают в проекте отдельно. При добавлении проверяйте соответствие марки, вида продукции и интервала толщин.
 
 | Файл | Стандарт и таблицы | Позиций |
 |---|---|---:|
-| [ibeam.tsv](ibeam.tsv) | [ГОСТ 35087-2024](https://protect.gost.ru/gost/details/63278470-4edb-4de1-88ca-2da45c12d7d4), [табл. 1](https://meganorm.ru/mega_doc/norm_update_04112024/gost_gosudarstvennyj-standart/0/gost_35087-2024_mezhgosudarstvennyy_standart_dvutavry.html) | 357 |
-| [channel.tsv](channel.tsv) | [ГОСТ 8240-97](https://protect.gost.ru/gost/details/83e3d647-9d84-48cd-b105-72378de872a5), [табл. 1–5](https://meganorm.ru/mega_doc/norm/gost_gosudarstvennyj-standart/3/gost_8240-97_shvellery_stalnye_goryachekatanye_sortament_utv.html) | 78 |
-| [angle.tsv](angle.tsv) | [ГОСТ 8509-93](https://protect.gost.ru/gost/details/c12253e4-5eaa-4175-a644-9ee4b3c1c948), [табл. 1](https://meganorm.ru/mega_doc/norm/gost_gosudarstvennyj-standart/5/gost_8509-93_ugolki_stalnye_goryachekatanye_ravnopolochnye.html) | 89 |
-| [angle_u.tsv](angle_u.tsv) | [ГОСТ 8510-86](https://protect.gost.ru/gost/details/3ada63d9-9b02-4d2e-a73d-dcd47ecff4a4), [сортамент](https://meganorm.ru/Data2/1/4294852/4294852729.htm) | 62 |
-| [square.tsv](square.tsv), [box.tsv](box.tsv) | [ГОСТ 30245-2003](https://protect.gost.ru/gost/details/18e29a0a-53b2-4e7f-97bc-f3433e46896d), [табл. 1, 2](https://meganorm.ru/mega_doc/norm/gost_gosudarstvennyj-standart/4/gost_30245-2003_mezhgosudarstvennyy_standart_profili_stalnye.html) | 155 и 422 |
-| [round.tsv](round.tsv) | [ГОСТ 10704-91](https://protect.gost.ru/gost/details/9d92e82e-d057-436a-abd4-5a56a7e07e96), [табл. 1 в редакции изменения № 3](https://e-ecolog.ru/docs/LbQ04YVsmr1lGjvn4NtjC), электросварные прямошовные | 1 293 |
+| [ibeam.tsv](rolled/ibeam/gost-35087-2024/geometry.tsv) | [ГОСТ 35087-2024](https://protect.gost.ru/gost/details/63278470-4edb-4de1-88ca-2da45c12d7d4), [табл. 1](https://meganorm.ru/mega_doc/norm_update_04112024/gost_gosudarstvennyj-standart/0/gost_35087-2024_mezhgosudarstvennyy_standart_dvutavry.html) | 357 |
+| [channel.tsv](rolled/channel/gost-8240-97/geometry.tsv) | [ГОСТ 8240-97](https://protect.gost.ru/gost/details/83e3d647-9d84-48cd-b105-72378de872a5), [табл. 1–5](https://meganorm.ru/mega_doc/norm/gost_gosudarstvennyj-standart/3/gost_8240-97_shvellery_stalnye_goryachekatanye_sortament_utv.html) | 78 |
+| [angle.tsv](rolled/angle_equal/gost-8509-93/geometry.tsv) | [ГОСТ 8509-93](https://protect.gost.ru/gost/details/c12253e4-5eaa-4175-a644-9ee4b3c1c948), [табл. 1](https://meganorm.ru/mega_doc/norm/gost_gosudarstvennyj-standart/5/gost_8509-93_ugolki_stalnye_goryachekatanye_ravnopolochnye.html) | 89 |
+| [angle_u.tsv](rolled/angle_unequal/gost-8510-86/geometry.tsv) | [ГОСТ 8510-86](https://protect.gost.ru/gost/details/3ada63d9-9b02-4d2e-a73d-dcd47ecff4a4), [сортамент](https://meganorm.ru/Data2/1/4294852/4294852729.htm) | 62 |
+| [square.tsv](rolled/tube_square/gost-30245-2003/geometry.tsv), [box.tsv](rolled/tube_rectangular/gost-30245-2003/geometry.tsv) | [ГОСТ 30245-2003](https://protect.gost.ru/gost/details/18e29a0a-53b2-4e7f-97bc-f3433e46896d), [табл. 1, 2](https://meganorm.ru/mega_doc/norm/gost_gosudarstvennyj-standart/4/gost_30245-2003_mezhgosudarstvennyy_standart_profili_stalnye.html) | 155 и 422 |
+| [round.tsv](rolled/tube_round/gost-10704-91-3/geometry.tsv) | [ГОСТ 10704-91](https://protect.gost.ru/gost/details/9d92e82e-d057-436a-abd4-5a56a7e07e96), [табл. 1 в редакции изменения № 3](https://e-ecolog.ru/docs/LbQ04YVsmr1lGjvn4NtjC), электросварные прямошовные | 1 293 |
 
 Дата введения [ГОСТ 8240-2026](https://protect.gost.ru/gost/details/3434a317-0a9a-44d3-8300-e8e2f634f285) и [ГОСТ 8509-2026](https://protect.gost.ru/gost/details/ad952c30-b4b4-4ec0-8947-c8aea3b9a062) — 1 апреля 2027 года. Новые редакции в эти файлы не подмешаны.
 
 ## Подклассы
 
-Для двутавров приняты семь типов из раздела 4 и таблицы 1 ГОСТ 35087-2024. Для швеллеров используются пять серий по п. 2.1 ГОСТ 8240-97. Серия явно записана в столбце `series_id` таблиц двутавров и швеллеров. Список допустимых кодов задан в `src/rolled.rs`. Связь между ГОСТом, семейством и файлом задана в [реестре](../src/rolled/catalog.rs). ДБ и ДК выделены отдельно от Б и К. Варианты швеллеров с дополнительной буквой относятся к основной серии, например 16аП к П, 30Сб к С. Для остальных семейств список подклассов пуст.
+Для двутавров приняты семь типов из раздела 4 и таблицы 1 ГОСТ 35087-2024. Для швеллеров используются пять серий по п. 2.1 ГОСТ 8240-97. Серия явно записана в столбце `series_id` таблиц двутавров и швеллеров. Допустимые коды и подписи заданы в `catalog.json` соответствующей редакции. [Сборщик](../build.rs) создаёт реестр по этим файлам. ДБ и ДК выделены отдельно от Б и К. Варианты швеллеров с дополнительной буквой относятся к основной серии, например 16аП к П, 30Сб к С. Для остальных семейств список подклассов пуст.
 
 ## Как читать размеры
 
@@ -29,11 +44,11 @@
 
 ## Расчётные характеристики
 
-Исходные размеры хранятся в TSV. [mechanics.jsonl](mechanics.jsonl) содержит только ключи и результаты. Одна строка соответствует одной форме одного профиля и имеет вид `[ключ, результаты]`.
+Исходные размеры хранятся в TSV. `calculated.jsonl` внутри каждого набора содержит только ключи и результаты. Одна строка соответствует одной форме одного профиля и имеет вид `[ключ, результаты]`.
 
-- В ключе `catalog` совпадает с ID в [реестре](../src/rolled/catalog.rs), `profile` содержит обозначение, `form` принимает `original` или `simple`. Для примеров шаблонов используются `standard` или `parametric` и ключ шаблона.
+- В ключе `catalog` совпадает с полем `id` в `catalog.json`, `profile` содержит обозначение, `form` принимает `original` или `simple`. Для примеров шаблонов используются `standard` или `parametric` и ключ шаблона.
 - `geometry` — контрольная метка размеров. Её вычисляет [единая функция](../src/mechanics_key.rs) по числам f64 в фиксированном порядке. При изменении размера старый результат не подставляется. При изменении самого алгоритма построения нужно пересчитать снимок и при необходимости изменить префикс метки.
 - Общие параметры записи — `it` (мм⁴), `iw` (мм⁶, только для открытых профилей), `n` (число КЭ), `analytic` (аналитическое It), `diff` (относительные изменения It и Iω при сгущении сетки).
 - Поле `tc` хранит координаты центра кручения по Треффцу (y, z) в мм от центра габарита. У всех значений ν для одной формы общий полюс.
 - В `shear` шесть ключей от `"0.0"` до `"0.5"` с шагом 0,1. В каждой записи `k` — κy и κz, `as` — площади сдвига (мм²), `sc` — координаты центра сдвига (мм), `c` — Cyy, Czz и Cyz (мм⁻²), `diff` — относительные изменения κy и κz.
-- Размеры отделены от результатов также при обновлении. Команда `cargo run --release --example viewer --no-default-features --features catalog-direct -- --compute --data-only` заменяет только файл результатов после успешного расчёта. Команда `cargo run --release --example viewer` обновляет автономный просмотрщик. Для обновления встроенного снимка в уже собранной библиотеке пересоберите соответствующий пакет.
+- Размеры отделены от результатов также при обновлении. Команда `cargo run --release --example viewer --no-default-features --features catalog-direct -- --compute --data-only` обновляет только расчётные файлы после успешного расчёта. Параметр `--dataset=<id>` ограничивает пересчёт одним набором. Команда `cargo run --release --example viewer` обновляет автономный просмотрщик. Для обновления встроенного снимка в уже собранной библиотеке пересоберите соответствующий пакет.

@@ -72,12 +72,27 @@ fn lookup(key: MechanicsKey, nu: f64) -> Option<Precomputed> {
     let nu = CATALOG_NU
         .into_iter()
         .find(|&v| (v - nu).abs() <= 4. * f64::EPSILON)?;
-    static DATA: OnceLock<HashMap<MechanicsKey, Series>> = OnceLock::new();
-    let data = DATA.get_or_init(|| {
+    // Разбираем только запрошенный сортамент. Кэш независим для каждой редакции.
+    type Index = OnceLock<HashMap<MechanicsKey, Series>>;
+    static INDICES: OnceLock<HashMap<&'static str, Index>> = OnceLock::new();
+    let dataset = key.dataset()?;
+    let indices = INDICES.get_or_init(|| {
+        crate::DATASETS
+            .iter()
+            .map(|d| (d.id, Index::new()))
+            .collect()
+    });
+    let data = indices[dataset.id].get_or_init(|| {
         let mut map = HashMap::new();
-        for line in include_str!("../data/mechanics.jsonl").lines() {
+        for line in dataset.results.lines() {
             let (key, value): (MechanicsKey, Series) =
                 serde_json::from_str(line).expect("Повреждён файл характеристик");
+            assert_eq!(
+                key.dataset().map(|d| d.id),
+                Some(dataset.id),
+                "Чужой результат в {}",
+                dataset.folder
+            );
             assert!(map.insert(key, value).is_none(), "Повтор варианта сечения");
         }
         map

@@ -1,0 +1,18 @@
+{
+  "dataset": "standard/triangle",
+  "algorithm": "rconcrete-sections/p2-trefftz-v1",
+  "calculated_at": 1798281815,
+  "elements_target": 5000,
+  "coarse_target": 1250,
+  "arc_step_deg": 2.5,
+  "coarse_arc_step_deg": 5,
+  "nu": [
+    0.0,
+    0.1,
+    0.2,
+    0.3,
+    0.4,
+    0.5
+  ],
+  "variants": 1
+}

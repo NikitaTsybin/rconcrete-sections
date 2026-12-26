@@ -135,3 +135,19 @@ def test_poisson_table():
     assert p.precomputed(nu=.1 + .2) == series[3]
     assert rs.catalog("ibeam")[:4].to_dataframe(include_precomputed=True,nu=.4)["nu"].eq(.4).all()
     assert p.shear(nu=.5, elements=400).nu == .5
+
+
+def test_standard_selection():
+    beam = rs.profile(family="ibeam", standard="gost-35087-2024", name="30Б1")
+    info = next(c for c in rs.catalogs("ibeam") if c.primary)
+    assert beam.catalog_id == info.id == "gost-35087-2024-beam"
+    assert info.standard == beam.standard and info.table == "1"
+    assert rs.profile("ibeam", "30Б1", standard=info.standard).precomputed() == beam.precomputed()
+    assert len(rs.catalog("ibeam", standard=info.standard_id, subclass="Ш")) == 74
+    assert rs.subclasses("ibeam", standard=info.standard_id) == rs.subclasses("ibeam")
+    assert rs.catalogs("round")[0].revision == 3
+    assert rs.standard("rectangle", b=20, h=10).catalog_id is None
+    with pytest.raises(ValueError):
+        rs.profile("channel", "20П", standard=info.standard_id)
+    with pytest.raises(ValueError):
+        rs.catalog("ibeam", standard=info.standard, catalog_id=info.id)

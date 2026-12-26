@@ -170,3 +170,26 @@ fn stored_values_require_the_same_section_and_form() {
     assert_eq!(tube.precomputed(Original).unwrap().i_omega, None);
     assert!(tube.precomputed(Simplified).is_none());
 }
+
+#[test]
+fn standards_are_scoped_by_family() {
+    let square = Family::Square.by_standard("gost-30245-2003").unwrap();
+    let rect = Family::Rect.by_standard("ГОСТ 30245-2003").unwrap();
+    assert_eq!(square.standard_id, rect.standard_id);
+    assert_ne!(square.id, rect.id);
+    assert!(Family::Beam.by_standard(square.standard_id).is_none());
+    for catalog in rconcrete_sections::rolled::CATALOGS {
+        let selected = catalog.family.by_standard(catalog.standard_id).unwrap();
+        assert_eq!(selected.id, catalog.id);
+        let key = catalog.profiles()[0].mechanics_key(Original).unwrap();
+        let dataset = key.dataset().unwrap();
+        assert_eq!(format!("{}/geometry.tsv", dataset.folder), selected.file);
+        assert!(dataset
+            .folder
+            .ends_with(&format!("/{}", selected.standard_id)));
+        assert!(catalog
+            .subclasses
+            .iter()
+            .all(|s| s.catalog_id == catalog.id));
+    }
+}

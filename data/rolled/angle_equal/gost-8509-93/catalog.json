@@ -1,0 +1,14 @@
+{
+  "id": "gost-8509-93-equal",
+  "family": "angle_equal",
+  "standard_id": "gost-8509-93",
+  "standard": "ГОСТ 8509-93",
+  "title": "Равнополочные уголки",
+  "revision": null,
+  "primary": true,
+  "units": "mm",
+  "table": "1",
+  "source": "https://protect.gost.ru/gost/details/c12253e4-5eaa-4175-a644-9ee4b3c1c948",
+  "source_table": "https://meganorm.ru/mega_doc/norm/gost_gosudarstvennyj-standart/5/gost_8509-93_ugolki_stalnye_goryachekatanye_ravnopolochnye.html",
+  "subclasses": []
+}

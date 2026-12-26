@@ -122,11 +122,14 @@ print(pair.kappa_y, pair.kappa_z, pair.parts)
 ```python
 import rconcrete_sections as rs
 
-for c in rs.catalogs():
-    print(c.id, c.standard, c.family, c.count)
+for c in rs.catalogs("ibeam"):
+    print(c.id, c.standard_id, c.standard, c.table, c.source, c.count)
+p = rs.profile(family="ibeam", standard="gost-35087-2024", name="30Б1")
+print(p.catalog_id, p.standard, p.subclass)
+print(rs.subclasses("ibeam", standard="ГОСТ 35087-2024"))
 cid = "gost-35087-2024-beam"
 p = rs.profile("ibeam", "30Б1", catalog_id=cid)
 wide = rs.catalog("ibeam", subclass="Ш", catalog_id=cid)
 ```
 
-Без `catalog_id` сохраняется выбор основного сортамента семейства. Передача идентификатора другого семейства вызывает `ValueError`.
+Параметр `standard` принимает ID редакции или полное обозначение документа. Вместо него можно передать `catalog_id`. Без обоих параметров сохраняется выбор основного сортамента семейства. Передача идентификатора другого семейства вызывает `ValueError`.

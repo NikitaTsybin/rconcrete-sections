@@ -1,0 +1,14 @@
+{
+  "id": "gost-8510-86-unequal",
+  "family": "angle_unequal",
+  "standard_id": "gost-8510-86",
+  "standard": "ГОСТ 8510-86",
+  "title": "Неравнополочные уголки",
+  "revision": null,
+  "primary": true,
+  "units": "mm",
+  "table": "Сортамент",
+  "source": "https://protect.gost.ru/gost/details/3ada63d9-9b02-4d2e-a73d-dcd47ecff4a4",
+  "source_table": "https://meganorm.ru/Data2/1/4294852/4294852729.htm",
+  "subclasses": []
+}

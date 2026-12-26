@@ -135,12 +135,12 @@ fn catalogue(jobs: &mut Vec<mechanics::Job>) -> Result<Vec<Value>, String> {
                 .map_err(|e| format!("{} {}: {e}", f.label(), p.name))?;
             if let Some(class) = p.subclass() {
                 row["subclass"] = json!(class.code);
-            } else if !f.subclasses().is_empty() {
+            } else if !catalog.subclasses.is_empty() {
                 return Err(format!("Неизвестный подкласс {} {}", f.label(), p.name));
             }
             rows.push(row);
         }
-        groups.push(json!({"family":f,"label":f.label(),"standard":catalog.standard,"catalog_id":catalog.id,"subclasses":f.subclasses(),"rows":rows}));
+        groups.push(json!({"family":f,"label":f.label(),"standard":catalog.standard,"catalog_id":catalog.id,"standard_id":catalog.standard_id,"table":catalog.table,"source":catalog.source,"title":catalog.title,"subclasses":catalog.subclasses,"rows":rows}));
     }
     for (source, label) in [
         ("standard", "Простые фигуры"),
@@ -148,21 +148,15 @@ fn catalogue(jobs: &mut Vec<mechanics::Job>) -> Result<Vec<Value>, String> {
     ] {
         let mut rows = Vec::new();
         for t in TEMPLATES.iter().filter(|t| t.source == source) {
-            let mut dims = std::collections::BTreeMap::new();
-            for &key in t.required.iter().chain(t.optional) {
-                let value = match key {
-                    "h" => 200.,
-                    "b" => 140.,
-                    "d" => 120.,
-                    "t" => 10.,
-                    "s" => 7.,
-                    "R" => 12.,
-                    "r" => 3.,
-                    "i_pct" => 0.,
-                    _ => return Err(format!("Задайте пример для {key}")),
-                };
-                dims.insert(key.into(), value);
-            }
+            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("data")
+                .join(source)
+                .join(t.key)
+                .join("geometry.json");
+            let dims: std::collections::BTreeMap<String, f64> = serde_json::from_slice(
+                &std::fs::read(&path).map_err(|e| format!("{} · {e}", path.display()))?,
+            )
+            .map_err(|e| format!("{} · {e}", path.display()))?;
             let shape = Shape::from_dimensions(t.key, dims.clone())?;
             rows.push(entry(jobs, t.label, json!(dims), shape)?);
         }

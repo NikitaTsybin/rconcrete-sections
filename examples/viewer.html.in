@@ -110,7 +110,7 @@ tr[aria-selected=true] td:first-child{box-shadow:inset 4px 0 var(--teal),1px 0 #
 <nav>
 <div class="row"><h2>Каталог сечений</h2><span id="count"></span></div>
 <select id="family" aria-label="Группа сечений"></select>
-<select id="standard" aria-label="ГОСТ" hidden></select>
+<select id="standard" aria-label="Нормативный документ" hidden></select>
 <select id="subclass" aria-label="Подкласс" hidden></select>
 <input type="search" id="search" aria-label="Поиск по всему каталогу" placeholder="Поиск по базе · 30Б1, 80×40×3">
 </nav>
@@ -187,7 +187,7 @@ const entries=groups.flatMap(g=>{
   const index=families.indexOf(g.family||g.label);
   return g.rows.map(row=>{
     const series=g.subclasses?.find(s=>s.code===row.subclass);
-    return {g,index,row,series,key:normalize([g.label,g.standard||'',series?.label||'',row.name].join(' '))};
+    return {g,index,row,series,key:normalize([g.label,g.standard||'',g.standard_id||'',series?.label||'',row.name].join(' '))};
   });
 });
 families.forEach((_,index)=>{
@@ -199,7 +199,7 @@ function setFamily(index){
   const standards=[...new Set(entries.filter(x=>x.index===index).map(x=>x.g.standard).filter(Boolean))];
   standard.replaceChildren();
   standard.hidden=!standards.length;
-  if(standards.length>1)standard.add(new Option('Все ГОСТы',''));
+  if(standards.length>1)standard.add(new Option('Все стандарты',''));
   for(const name of standards)standard.add(new Option(name,name));
   setSubclasses();
 }
@@ -208,20 +208,21 @@ function inCatalogue(x){
 }
 function setSubclasses(){
   const rows=entries.filter(inCatalogue);
-  const series=new Map();
-  for(const {series:s} of rows){
+  const series=new Map(), cross=standard.options.length>1&&!standard.value;
+  for(const {series:s,g} of rows){
     if(!s)continue;
-    if(!series.has(s.code))series.set(s.code,{label:s.label,count:0});
-    series.get(s.code).count++;
+    const id=cross?g.catalog_id+'/'+s.code:s.code;
+    if(!series.has(id))series.set(id,{label:s.code+' · '+s.label+(cross?' · '+g.standard:''),count:0});
+    series.get(id).count++;
   }
   subclasses.replaceChildren(new Option('Все подклассы · '+rows.length,''));
   subclasses.hidden=!series.size;
-  for(const [code,s] of series)subclasses.add(new Option(code+' · '+s.label+' · '+s.count,code));
+  for(const [code,s] of series)subclasses.add(new Option(s.label+' · '+s.count,code));
   updatePlaceholder();
 }
 function restrictStandard(){return standard.options.length>1 && !!standard.value}
 function updatePlaceholder(){
-  search.placeholder=subclasses.value?'Поиск в подклассе':restrictStandard()?'Поиск по ГОСТу':'Поиск по базе · 30Б1, 80×40×3';
+  search.placeholder=subclasses.value?'Поиск в подклассе':restrictStandard()?'Поиск по стандарту':'Поиск по базе · 30Б1, 80×40×3';
   search.setAttribute('aria-label',search.placeholder);
 }
 const rolled=groups.filter(g=>g.standard), total=rolled.reduce((n,g)=>n+g.rows.length,0);
@@ -234,7 +235,7 @@ function refresh(){
   tableDirty=true;
   items=entries.filter(x=>{
     if((!q || code || restrictStandard()) && !inCatalogue(x))return false;
-    if(code && x.row.subclass!==code)return false;
+    if(code && (standard.options.length>1&&!standard.value?x.g.catalog_id+'/'+x.row.subclass:x.row.subclass)!==code)return false;
     return !q||x.key.includes(q);
   });
   if(q)items.sort((a,b)=>Number(normalize(b.row.name)===q)-Number(normalize(a.row.name)===q));
@@ -424,7 +425,7 @@ function rebuildTable(){
   const columns=[];
   if(items.some(x=>x.index!==items[0].index))columns.push(['Семейство','',x=>x.g.label]);
   if(items.some(x=>x.g.standard!==items[0].g.standard)){
-    columns.push(['ГОСТ','',x=>x.g.standard?.replace('ГОСТ ','')||'—']);
+    columns.push(['Стандарт','',x=>x.g.standard||'—']);
   }
   if(items.some(x=>x.series))columns.push(['Серия','',x=>x.series?.code||'—']);
   if(simplified && items.some(x=>!x.row.simple) && items.some(x=>x.row.simple)){
@@ -475,6 +476,8 @@ function show(){
   el('title').textContent=g.standard?g.label+' '+row.name:row.name;
   el('source').textContent=g.standard||g.label+' · пример шаблона';
   if(current.series)el('source').textContent+=' · '+current.series.label;
+  if(g.table)el('source').textContent+=' · '+(g.table[0].match(/[0-9]/)?'табл. ':'')+g.table;
+  el('source').title=g.catalog_id||'';
   drawing.setAttribute('aria-label',el('title').textContent);
   el('forms').hidden=tabular ? !items.some(x=>x.row.simple) : !row.simple;
   el('simple').setAttribute('aria-pressed',simplified);
@@ -588,7 +591,7 @@ el('sizes').onchange=fit;
 const liveVersion=null;
 const saved=liveVersion && (()=>{try{return JSON.parse(sessionStorage.getItem('rcSections.view'))}catch{return null}})();
 if(saved){
-  current=entries.find(x=>x.g.label===saved.label && x.g.standard===saved.standard && x.row.name===saved.name)||current;
+  current=entries.find(x=>(saved.catalog?x.g.catalog_id===saved.catalog:x.g.label===saved.label && x.g.standard===saved.standard) && x.row.name===saved.name)||current;
   simplified=!!saved.simple;
   if(['geometry','mechanics','all'].includes(saved.metrics))metrics.value=saved.metrics;
 }
@@ -609,7 +612,7 @@ if(liveVersion){
   mode.textContent='Локальная база';
   window.addEventListener('pagehide',()=>{
     try{sessionStorage.setItem('rcSections.view',JSON.stringify({
-      label:current.g.label,standard:current.g.standard,name:current.row.name,
+      label:current.g.label,catalog:current.g.catalog_id,standard:current.g.standard,name:current.row.name,
       series:subclasses.value,filter:standard.value,search:search.value,
       table:tabular,simple:simplified,metrics:metrics.value
     }))}catch{}

@@ -1,27 +1,41 @@
-//! Регистрация сортаментов. Новый стандарт с известной формой требует одной записи и TSV.
-use super::{normalized, Family, Profile, Result};
+//! Реестр из data/rolled/<тип>/<норматив>/catalog.json.
+use super::{normalized, Family, Profile, Result, Subclass};
 use std::sync::OnceLock;
 use Family::*;
 
 pub struct Catalog {
     pub id: &'static str,
     pub family: Family,
+    pub standard_id: &'static str,
     pub standard: &'static str,
+    pub title: &'static str,
+    pub revision: Option<u32>,
+    pub table: &'static str,
+    pub source: &'static str,
+    pub source_table: &'static str,
     pub file: &'static str,
+    pub subclasses: &'static [Subclass],
     tsv: &'static str,
-    primary: bool,
+    pub primary: bool,
     rows: &'static OnceLock<Vec<Profile>>,
 }
 
 macro_rules! catalog {
-    ($id:literal, $family:ident, $standard:literal, $file:literal, $primary:literal) => {
+    ($id:literal,$family:ident,$sid:literal,$standard:literal,$title:literal,$revision:expr,$table:literal,$source:literal,$ref:literal,$file:literal,$primary:literal,$series:expr) => {
         Catalog {
             id: $id,
             family: $family,
+            standard_id: $sid,
             standard: $standard,
+            title: $title,
+            revision: $revision,
+            table: $table,
+            source: $source,
+            source_table: $ref,
             file: $file,
-            tsv: include_str!(concat!("../../data/", $file)),
             primary: $primary,
+            subclasses: $series,
+            tsv: include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/", $file)),
             rows: {
                 static CACHE: OnceLock<Vec<Profile>> = OnceLock::new();
                 &CACHE
@@ -30,65 +44,14 @@ macro_rules! catalog {
     };
 }
 
-// Последний флаг закрепляет прежнее значение Family::find и чтение старых проектов.
-pub static CATALOGS: &[Catalog] = &[
-    catalog!(
-        "gost-35087-2024-beam",
-        Beam,
-        "ГОСТ 35087-2024",
-        "ibeam.tsv",
-        true
-    ),
-    catalog!(
-        "gost-8240-97-channel",
-        Channel,
-        "ГОСТ 8240-97",
-        "channel.tsv",
-        true
-    ),
-    catalog!(
-        "gost-8509-93-equal",
-        Equal,
-        "ГОСТ 8509-93",
-        "angle.tsv",
-        true
-    ),
-    catalog!(
-        "gost-8510-86-unequal",
-        Unequal,
-        "ГОСТ 8510-86",
-        "angle_u.tsv",
-        true
-    ),
-    catalog!(
-        "gost-30245-2003-square",
-        Square,
-        "ГОСТ 30245-2003",
-        "square.tsv",
-        true
-    ),
-    catalog!(
-        "gost-30245-2003-rect",
-        Rect,
-        "ГОСТ 30245-2003",
-        "box.tsv",
-        true
-    ),
-    catalog!(
-        "gost-10704-91-3-round",
-        Round,
-        "ГОСТ 10704-91 · изм. 3",
-        "round.tsv",
-        true
-    ),
-];
+include!(concat!(env!("OUT_DIR"), "/catalogs.rs"));
 
 impl Catalog {
     pub fn by_id(id: &str) -> Option<&'static Self> {
         CATALOGS.iter().find(|c| c.id == id)
     }
     pub fn parse(&self, data: &str) -> Result<Vec<Profile>> {
-        self.family.parse_catalog(data, self.id)
+        self.family.parse_catalog(data, self)
     }
     pub fn profiles(&self) -> &[Profile] {
         self.rows.get_or_init(|| {
@@ -105,6 +68,11 @@ impl Catalog {
 impl Family {
     pub fn catalogs(self) -> impl Iterator<Item = &'static Catalog> {
         CATALOGS.iter().filter(move |c| c.family == self)
+    }
+    /// Выбор по ID редакции или полному обозначению в пределах семейства.
+    pub fn by_standard(self, standard: &str) -> Option<&'static Catalog> {
+        self.catalogs()
+            .find(|c| c.standard_id == standard || c.standard == standard)
     }
     pub fn primary_catalog(self) -> &'static Catalog {
         self.catalogs()

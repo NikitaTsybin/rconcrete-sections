@@ -14,55 +14,33 @@ pub enum Family {
 }
 use Family::*;
 
-/// Серия сортамента. Код имеет смысл только в пределах семейства.
+/// Серия сортамента. Код имеет смысл только в пределах сортамента.
 #[derive(Clone, Copy, PartialEq, Debug, serde::Serialize)]
 pub struct Subclass {
     pub family: Family,
+    pub catalog_id: &'static str,
+    #[serde(skip)]
+    pub slope_pct: Option<[f64; 3]>,
     pub code: &'static str,
     pub label: &'static str,
 }
 
 impl Subclass {
-    const fn new(family: Family, code: &'static str, label: &'static str) -> Self {
-        Self {
-            family,
-            code,
-            label,
-        }
-    }
-
     pub fn profiles(self) -> impl Iterator<Item = &'static Profile> {
-        self.family
-            .profiles()
-            .iter()
+        Catalog::by_id(self.catalog_id)
+            .into_iter()
+            .flat_map(|c| c.profiles())
             .filter(move |p| p.subclass() == Some(self))
     }
 }
-
-// ГОСТ 35087-2024, раздел 4 и таблица 1. ГОСТ 8240-97, п. 2.1.
-const BEAM_CLASSES: &[Subclass] = &[
-    Subclass::new(Beam, "Б", "Нормальные"),
-    Subclass::new(Beam, "Ш", "Широкополочные"),
-    Subclass::new(Beam, "К", "Колонные"),
-    Subclass::new(Beam, "С", "Свайные"),
-    Subclass::new(Beam, "ДБ", "Дополнительные балочные"),
-    Subclass::new(Beam, "ДК", "Дополнительные колонные"),
-    Subclass::new(Beam, "У", "С уклоном граней полок"),
-];
-const CHANNEL_CLASSES: &[Subclass] = &[
-    Subclass::new(Channel, "У", "С уклоном граней полок"),
-    Subclass::new(Channel, "П", "С параллельными гранями"),
-    Subclass::new(Channel, "Э", "Экономичные"),
-    Subclass::new(Channel, "Л", "Лёгкие"),
-    Subclass::new(Channel, "С", "Специальные"),
-];
 
 mod catalog;
 pub use catalog::{Catalog, CATALOGS};
 
 impl Profile {
     pub fn subclass(&self) -> Option<Subclass> {
-        if self.family.subclasses().is_empty() {
+        let classes = self.catalog()?.subclasses;
+        if classes.is_empty() {
             return None;
         }
         let code = match self.series_id.as_deref() {
@@ -73,11 +51,7 @@ impl Profile {
             }
             None => return None,
         };
-        self.family
-            .subclasses()
-            .iter()
-            .copied()
-            .find(|class| class.code == code)
+        classes.iter().copied().find(|class| class.code == code)
     }
 }
 
@@ -86,11 +60,7 @@ impl Family {
 
     /// Для сортаментов без деления на серии список пуст.
     pub fn subclasses(self) -> &'static [Subclass] {
-        match self {
-            Beam => BEAM_CLASSES,
-            Channel => CHANNEL_CLASSES,
-            _ => &[],
-        }
+        self.primary_catalog().subclasses
     }
 
     pub fn label(self) -> &'static str {
@@ -107,9 +77,9 @@ impl Family {
     pub fn parse(self, tsv: &str) -> Result<Vec<Profile>> {
         self.primary_catalog().parse(tsv)
     }
-    fn parse_catalog(self, tsv: &str, catalog_id: &str) -> Result<Vec<Profile>> {
+    fn parse_catalog(self, tsv: &str, catalog: &Catalog) -> Result<Vec<Profile>> {
         let mut lines = tsv.trim_start_matches('\u{feff}').lines();
-        let has_series = !self.subclasses().is_empty();
+        let has_series = !catalog.subclasses.is_empty();
         let header = if has_series {
             "name\th\tb\ts\tt\tR\tr\ti_pct\tseries_id"
         } else {
@@ -142,7 +112,7 @@ impl Family {
             let [h, b, s, t, root, toe, mut slope] = dims;
             let series_id = if has_series {
                 let code = cells.next().unwrap_or_default();
-                if !self.subclasses().iter().any(|c| c.code == code) {
+                if !catalog.subclasses.iter().any(|c| c.code == code) {
                     return Err(err("Не указан или неизвестен series_id"));
                 }
                 Some(code.to_owned())
@@ -160,13 +130,19 @@ impl Family {
             {
                 return Err(err("Проверьте столбцы и габариты"));
             }
-            // Для серии У в исходных данных нет единственного номинального уклона.
-            if self == Channel && series_id.as_deref() == Some("У") && slope == 0. {
-                slope = 8.;
+            if slope == 0. {
+                if let Some([_, default, _]) = catalog
+                    .subclasses
+                    .iter()
+                    .find(|s| Some(s.code) == series_id.as_deref())
+                    .and_then(|s| s.slope_pct)
+                {
+                    slope = default;
+                }
             }
             let profile = Profile {
                 family: self,
-                catalog_id: Some(catalog_id.to_owned()),
+                catalog_id: Some(catalog.id.to_owned()),
                 series_id,
                 name: name.to_owned(),
                 h,
@@ -362,11 +338,10 @@ impl Profile {
         if self.slope < 0. || !self.slope.is_finite() {
             return Err("Проверьте уклон полок".into());
         }
-        if self.family == Channel
-            && self.subclass().is_some_and(|s| s.code == "У")
-            && !(4.0..=10.0).contains(&self.slope)
-        {
-            return Err("Для швеллеров У укажите уклон от 4 до 10 %".into());
+        if let Some([min, _, max]) = self.subclass().and_then(|s| s.slope_pct) {
+            if !(min..=max).contains(&self.slope) {
+                return Err(format!("Для этой серии укажите уклон от {min} до {max} %"));
+            }
         }
         let mut section = Outline {
             outer: Vec::new(),

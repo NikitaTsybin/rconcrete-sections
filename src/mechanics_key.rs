@@ -101,3 +101,25 @@ impl Shape {
         })
     }
 }
+
+/// Папка сортамента или примера шаблона относительно data/.
+pub struct Dataset {
+    pub id: &'static str,
+    pub folder: &'static str,
+    #[cfg(feature = "precomputed")]
+    pub(crate) results: &'static str,
+}
+include!(concat!(env!("OUT_DIR"), "/datasets.rs"));
+
+impl MechanicsKey {
+    pub fn dataset(&self) -> Option<&'static Dataset> {
+        let template = matches!(self.catalog.as_str(), "standard" | "parametric");
+        DATASETS.iter().find(|d| {
+            if template {
+                d.id.split_once('/') == Some((&self.catalog[..], &self.profile[..]))
+            } else {
+                d.id == self.catalog
+            }
+        })
+    }
+}

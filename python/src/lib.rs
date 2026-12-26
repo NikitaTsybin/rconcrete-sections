@@ -38,12 +38,47 @@ fn families() -> Vec<(&'static str, &'static str, &'static str, usize)> {
         .collect()
 }
 
+type CatalogInfo = (
+    &'static str,
+    &'static str,
+    &'static str,
+    usize,
+    &'static str,
+    Option<u32>,
+    &'static str,
+    &'static str,
+    &'static str,
+    bool,
+);
 #[pyfunction]
-fn catalogs() -> Vec<(&'static str, &'static str, &'static str, usize)> {
+fn catalogs() -> Vec<CatalogInfo> {
     CATALOGS
         .iter()
-        .map(|cat| (cat.id, key(cat.family), cat.standard, cat.profiles().len()))
+        .map(|cat| {
+            (
+                cat.id,
+                key(cat.family),
+                cat.standard,
+                cat.profiles().len(),
+                cat.standard_id,
+                cat.revision,
+                cat.table,
+                cat.source,
+                cat.source_table,
+                cat.primary,
+            )
+        })
         .collect()
+}
+
+#[pyfunction]
+fn standard_catalog(code: &str, standard: &str) -> PyResult<&'static str> {
+    family(code)?
+        .by_standard(standard)
+        .map(|cat| cat.id)
+        .ok_or_else(|| {
+            PyValueError::new_err(format!("В семействе {code} нет стандарта {standard}"))
+        })
 }
 
 fn select_catalog(code: &str, id: Option<&str>) -> PyResult<&'static Catalog> {
@@ -63,8 +98,7 @@ fn subclasses(
 ) -> PyResult<Vec<(&'static str, &'static str, usize)>> {
     let cat = select_catalog(code, catalog_id)?;
     Ok(cat
-        .family
-        .subclasses()
+        .subclasses
         .iter()
         .filter_map(|s| {
             let n = cat
@@ -207,6 +241,12 @@ impl Handle {
             v.trefftz_center.into(),
         ))
     }
+    fn catalog_id(&self) -> Option<&'static str> {
+        match &self.shape {
+            Shape::Rolled(p) => p.catalog().map(|cat| cat.id),
+            _ => None,
+        }
+    }
     fn subclass(&self) -> Option<&'static str> {
         match &self.shape {
             Shape::Rolled(p) => p.subclass().map(|s| s.code),
@@ -282,11 +322,10 @@ impl Handle {
 #[pyfunction(signature=(code, subclass=None, catalog_id=None))]
 fn catalog(code: &str, subclass: Option<&str>, catalog_id: Option<&str>) -> PyResult<Vec<Handle>> {
     let cat = select_catalog(code, catalog_id)?;
-    let f = cat.family;
     let selected = subclass
         .map(|s| {
             let key = s.trim().to_uppercase();
-            f.subclasses()
+            cat.subclasses
                 .iter()
                 .copied()
                 .find(|c| c.code == key)
@@ -399,6 +438,7 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("CATALOG_NU", sections::CATALOG_NU.to_vec())?;
     m.add_function(wrap_pyfunction!(families, m)?)?;
     m.add_function(wrap_pyfunction!(catalogs, m)?)?;
+    m.add_function(wrap_pyfunction!(standard_catalog, m)?)?;
     m.add_function(wrap_pyfunction!(subclasses, m)?)?;
     m.add_function(wrap_pyfunction!(catalog, m)?)?;
     m.add_function(wrap_pyfunction!(profile, m)?)?;

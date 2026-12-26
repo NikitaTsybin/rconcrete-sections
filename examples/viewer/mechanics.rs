@@ -1,4 +1,5 @@
 use super::*;
+use rconcrete_sections::{Dataset, DATASETS};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
@@ -75,7 +76,7 @@ fn calculate(job: &Job) -> Value {
 }
 
 #[cfg(feature = "torsion")]
-fn run(jobs: &[Job], file: &Path) -> Result<(), Box<dyn std::error::Error>> {
+fn run(jobs: &[&Job], root: &Path) -> Result<(), Box<dyn std::error::Error>> {
     use std::{sync::Mutex, thread, time::Instant};
     let start = Instant::now();
     let queue = Mutex::new(jobs.iter());
@@ -105,14 +106,38 @@ fn run(jobs: &[Job], file: &Path) -> Result<(), Box<dyn std::error::Error>> {
         }
     });
     let records = output.into_inner().unwrap();
-    let mut data = String::new();
-    for job in jobs {
-        writeln!(data, "{}", json!([job.key, records[&job.key]]))?;
-    }
     assert_eq!(jobs.len(), records.len());
-    let temp = file.with_extension("jsonl.tmp");
-    fs::write(&temp, data)?;
-    fs::rename(temp, file)?;
+    let mut files = BTreeMap::<&str, (String, usize)>::new();
+    for job in jobs {
+        let dataset = job.key.dataset().ok_or("Неизвестный набор данных")?;
+        let (data, variants) = files.entry(dataset.id).or_default();
+        writeln!(data, "{}", json!([job.key, records[&job.key]]))?;
+        *variants += 1;
+    }
+    let timestamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)?
+        .as_secs();
+    for dataset in DATASETS {
+        let Some((results, count)) = files.remove(dataset.id) else {
+            continue;
+        };
+        let path = root.join(dataset.folder);
+        let info = json!({
+            "algorithm":"rconcrete-sections/p2-trefftz-v1", "dataset":dataset.id,
+            "calculated_at":timestamp, "elements_target":rconcrete_sections::CATALOG_ELEMENTS,
+            "coarse_target":rconcrete_sections::CATALOG_ELEMENTS/4, "arc_step_deg":2.5,
+            "coarse_arc_step_deg":5, "nu":rconcrete_sections::CATALOG_NU, "variants":count
+        });
+        let metadata = serde_json::to_string_pretty(&info)? + "\n";
+        for (file, data) in [
+            ("calculated.jsonl", results),
+            ("calculation.json", metadata),
+        ] {
+            let tmp = path.join(format!("{file}.tmp"));
+            fs::write(&tmp, data)?;
+            fs::rename(tmp, path.join(file))?;
+        }
+    }
     println!(
         "{} вариантов за {:.1} с",
         jobs.len(),
@@ -121,30 +146,70 @@ fn run(jobs: &[Job], file: &Path) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn read(file: &Path) -> Result<Results, Box<dyn std::error::Error>> {
-    let mut records = Results::new();
+fn read(
+    root: &Path,
+    dataset: &Dataset,
+    records: &mut Results,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let dir = root.join(dataset.folder);
+    let file = dir.join("calculated.jsonl");
+    if !file.exists() {
+        return Ok(());
+    }
+    let meta: Value = serde_json::from_slice(&fs::read(dir.join("calculation.json"))?)?;
+    if meta["dataset"] != dataset.id {
+        return Err(format!("Неверная привязка {}", dataset.folder).into());
+    }
+    let start = records.len();
     for line in fs::read_to_string(file)?.lines() {
-        let (key, value) = serde_json::from_str(line)?;
+        let (key, value): (Key, Value) = serde_json::from_str(line)?;
+        if key.dataset().map(|d| d.id) != Some(dataset.id) {
+            return Err(format!("Чужой результат в {}", dataset.folder).into());
+        }
         if records.insert(key, value).is_some() {
             return Err("Повтор результата для одного сечения".into());
         }
     }
-    Ok(records)
+    if meta["variants"] != records.len() - start {
+        return Err(format!("Проверьте число расчётных записей в {}", dataset.folder).into());
+    }
+    Ok(())
 }
 
 pub fn attach(groups: &mut [Value], jobs: &[Job]) -> Result<(), Box<dyn std::error::Error>> {
-    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("data/mechanics.jsonl");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("data");
+    let requested = std::env::args().find_map(|s| s.strip_prefix("--dataset=").map(str::to_owned));
+    if std::env::args().any(|a| a == "--dataset") {
+        return Err("Укажите --dataset=ID".into());
+    }
     if std::env::args().any(|a| a == "--compute") {
         #[cfg(feature = "torsion")]
-        run(jobs, &file)?;
+        {
+            let selected: Vec<_> = jobs
+                .iter()
+                .filter(|j| {
+                    requested
+                        .as_deref()
+                        .is_none_or(|id| j.key.dataset().is_some_and(|d| d.id == id))
+                })
+                .collect();
+            if selected.is_empty() {
+                return Err("Нет выбранного набора данных".into());
+            }
+            run(&selected, &root)?;
+            if std::env::args().any(|a| a == "--data-only") {
+                return Ok(());
+            }
+        }
         #[cfg(not(feature = "torsion"))]
         return Err("Для расчёта нужна опция --features torsion".into());
+    } else if requested.is_some() {
+        return Err("Параметр --dataset требует --compute".into());
     }
-    let results = if file.exists() {
-        read(&file)?
-    } else {
-        Results::new()
-    };
+    let mut results = Results::new();
+    for dataset in DATASETS {
+        read(&root, dataset, &mut results)?;
+    }
     let mut count = 0;
     for g in groups {
         for row in g["rows"].as_array_mut().unwrap() {

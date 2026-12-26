@@ -1,0 +1,14 @@
+{
+  "id": "gost-10704-91-3-round",
+  "family": "tube_round",
+  "standard_id": "gost-10704-91-3",
+  "standard": "ГОСТ 10704-91 · изм. 3",
+  "title": "Круглые трубы",
+  "revision": 3,
+  "primary": true,
+  "units": "mm",
+  "table": "1",
+  "source": "https://protect.gost.ru/gost/details/9d92e82e-d057-436a-abd4-5a56a7e07e96",
+  "source_table": "https://e-ecolog.ru/docs/LbQ04YVsmr1lGjvn4NtjC",
+  "subclasses": []
+}

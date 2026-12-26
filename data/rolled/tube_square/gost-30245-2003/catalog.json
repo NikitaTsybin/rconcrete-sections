@@ -1,0 +1,14 @@
+{
+  "id": "gost-30245-2003-square",
+  "family": "tube_square",
+  "standard_id": "gost-30245-2003",
+  "standard": "ГОСТ 30245-2003",
+  "title": "Квадратные трубы",
+  "revision": null,
+  "primary": true,
+  "units": "mm",
+  "table": "1",
+  "source": "https://protect.gost.ru/gost/details/18e29a0a-53b2-4e7f-97bc-f3433e46896d",
+  "source_table": "https://meganorm.ru/mega_doc/norm/gost_gosudarstvennyj-standart/4/gost_30245-2003_mezhgosudarstvennyy_standart_profili_stalnye.html",
+  "subclasses": []
+}
