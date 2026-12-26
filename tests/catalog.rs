@@ -74,6 +74,35 @@ fn catalog_geometry_and_rectangular_decompositions() {
 }
 
 #[test]
+fn catalog_symmetry_in_local_axes() {
+    for catalog in rconcrete_sections::rolled::CATALOGS {
+        for p in catalog.profiles() {
+            for form in [Original, Simplified] {
+                if form == Simplified && p.family == Family::Round {
+                    continue;
+                }
+                let g = p.outline([0.; 2], 0., form).unwrap().properties().unwrap();
+                let [y, z] = g.centroid;
+                let yz = g.inertia[2];
+                // У равнополочного уголка ось симметрии диагональная.
+                if matches!(p.family, Family::Equal | Family::Unequal) {
+                    assert_ne!(yz, 0., "{} {form:?}", p.name);
+                    if p.family == Family::Equal {
+                        near(g.inertia[0], g.inertia[1]);
+                    }
+                    continue;
+                }
+                assert_eq!(yz, 0., "{} {form:?}", p.name);
+                assert!(z.abs() < 1e-10, "{} {form:?} zc={z}", p.name);
+                if p.family != Family::Channel {
+                    assert!(y.abs() < 1e-10, "{} {form:?} yc={y}", p.name);
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn lookup_and_validation() {
     let beam = Family::Beam.find(" 10б1 ").unwrap();
     let props = beam

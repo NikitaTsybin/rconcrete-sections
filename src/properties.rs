@@ -124,7 +124,11 @@ impl Ring {
                 self.include(arc.point(t));
             }
         }
-        let count = (arc.sweep.abs() / (PI / 18.)).ceil().max(1.) as usize;
+        // При восстановлении дуги по трём точкам один и тот же угол может
+        // оказаться по разные стороны от кратного 10°. Зеркальным дугам нужна
+        // одинаковая квадратура. Сам угол и пределы интегрирования не меняем.
+        let steps = arc.sweep.abs() / (PI / 18.);
+        let count = (steps - 1024. * f64::EPSILON * steps).ceil().max(1.) as usize;
         let half = arc.sweep / (2. * count as f64);
         let x = (3.0_f64 / 5.).sqrt();
         for j in 0..count {
