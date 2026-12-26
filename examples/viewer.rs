@@ -1,6 +1,6 @@
 //! Generate a standalone, offline snapshot of the catalogue from the Rust API.
 use rconcrete_sections::{
-    rolled::{Family, Representation},
+    rolled::{Family, Representation, CATALOGS},
     sketch, Curve, Outline, Point, Shape, TEMPLATES,
 };
 use serde_json::{json, Value};
@@ -55,11 +55,30 @@ fn svg(outline: &Outline) -> Result<String, String> {
     Ok(path)
 }
 
+// Local coordinates constrained to zero by reflection symmetry of the unrotated section.
+fn centered_coordinates(shape: &Shape) -> [bool; 2] {
+    use rconcrete_sections::{Parametric as P, Standard as S};
+    match shape {
+        Shape::Rolled(profile) => match profile.family {
+            Family::Beam | Family::Square | Family::Rect | Family::Round => [true, true],
+            Family::Channel => [false, true],
+            Family::Equal | Family::Unequal => [false, false],
+        },
+        Shape::Standard(S::Triangle { .. }) | Shape::Parametric(P::Tee { .. }) => [true, false],
+        Shape::Standard(
+            S::Rectangle { .. } | S::Circle { .. } | S::Annulus { .. } | S::Ellipse { .. },
+        )
+        | Shape::Parametric(P::IBeam { .. } | P::Box { .. }) => [true, true],
+        Shape::Parametric(P::Channel { .. }) => [false, true],
+        Shape::Parametric(P::Angle { .. }) => [false, false],
+    }
+}
+
 fn view(shape: &Shape, form: Representation) -> Result<Value, String> {
     let outline = shape.outline([0.; 2], 0., form)?;
     let p = outline.properties()?;
     Ok(
-        json!({"path":svg(&outline)?,"bounds":p.bounds,"c":p.centroid,"a":p.area,"statics":p.statics,
+        json!({"path":svg(&outline)?,"bounds":p.bounds,"c":p.centroid,"centered":centered_coordinates(shape),"a":p.area,"statics":p.statics,
         "i":p.inertia,"r":p.radii,"w":p.moduli,"principal":p.principal,"angle":p.angle_deg}),
     )
 }
@@ -82,7 +101,7 @@ fn entry(
         ("simple", Representation::Simplified),
     ] {
         if let Some(view) = item.get_mut(field) {
-            view["key"] = json!(mechanics::register(jobs, &shape, name, &dims, form));
+            view["key"] = json!(mechanics::register(jobs, &shape, form));
         }
     }
     Ok(item)
@@ -93,9 +112,18 @@ mod mechanics;
 
 fn catalogue(jobs: &mut Vec<mechanics::Job>) -> Result<Vec<Value>, String> {
     let mut groups = Vec::new();
-    for f in Family::ALL {
+    for catalog in CATALOGS {
+        let f = catalog.family;
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("data")
+            .join(catalog.file);
+        let source =
+            std::fs::read_to_string(&path).map_err(|e| format!("{} · {e}", path.display()))?;
+        let profiles = catalog
+            .parse(&source)
+            .map_err(|e| format!("{} · {e}", catalog.file))?;
         let mut rows = Vec::new();
-        for p in f.profiles() {
+        for p in &profiles {
             let dims = match f {
                 Family::Round => json!({"d":p.h,"t":p.t}),
                 Family::Beam | Family::Channel => {
@@ -112,7 +140,7 @@ fn catalogue(jobs: &mut Vec<mechanics::Job>) -> Result<Vec<Value>, String> {
             }
             rows.push(row);
         }
-        groups.push(json!({"family":f,"label":f.label(),"standard":f.standard(),"subclasses":f.subclasses(),"rows":rows}));
+        groups.push(json!({"family":f,"label":f.label(),"standard":catalog.standard,"catalog_id":catalog.id,"subclasses":f.subclasses(),"rows":rows}));
     }
     for (source, label) in [
         ("standard", "Простые фигуры"),
@@ -147,7 +175,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut jobs = Vec::new();
     let mut groups = catalogue(&mut jobs)?;
     mechanics::attach(&mut groups, &jobs)?;
+    if std::env::args().any(|arg| arg == "--data-only") {
+        return Ok(());
+    }
     let data = serde_json::to_string(&groups)?.replace('<', "\\u003c");
+    if std::env::args().any(|arg| arg == "--live-json") {
+        println!("{data}");
+        return Ok(());
+    }
     let html = include_str!("viewer.html.in").replace("__CATALOGUE__", &data);
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/viewer.html");
     std::fs::write(path, html)?;
@@ -180,13 +215,21 @@ mod tests {
                     let name = row["name"].as_str().unwrap();
                     assert!(m["it"].as_f64().unwrap_or_default() > 0., "{name} {form}");
                     for j in 0..2 {
-                        let k = m["k"][j].as_f64().unwrap();
-                        let area = m["as"][j].as_f64().unwrap();
-                        let compliance = m["c"][j].as_f64().unwrap();
-                        assert!(k > 0. && k <= 1. && area > 0.);
-                        assert!((area * compliance - 1.).abs() < 1e-10);
-                        if name == "Прямоугольник" {
-                            assert!((k - 5. / 6.).abs() < 1e-6);
+                        let t = m["tc"][j].as_f64().unwrap();
+                        let s0 = m["shear"]["0.0"]["sc"][j].as_f64().unwrap();
+                        assert!((t - s0).abs() < 1e-4, "{name} {form}: T={t}, S(0)={s0}");
+                    }
+                    for nu in rconcrete_sections::CATALOG_NU {
+                        let shear = &m["shear"][format!("{nu:.1}")];
+                        for j in 0..2 {
+                            let k = shear["k"][j].as_f64().unwrap();
+                            let area = shear["as"][j].as_f64().unwrap();
+                            let compliance = shear["c"][j].as_f64().unwrap();
+                            assert!(k > 0. && k <= 1.);
+                            assert!((area * compliance - 1.).abs() < 1e-10);
+                            if name == "Прямоугольник" && nu == 0. {
+                                assert!((k - 5. / 6.).abs() < 1e-6);
+                            }
                         }
                     }
                     if name == "30Б1" {

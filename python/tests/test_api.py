@@ -89,12 +89,14 @@ def test_subclasses():
 def test_precomputed():
     p = rs.profile("ibeam", "30Б1")
     stored = p.precomputed()
-    assert stored.nu == 0 and stored.target == 2400
-    assert stored.It == 85196.42852393199
+    assert stored.nu == 0 and stored.target == 5000
+    direct = p.shear(nu=stored.nu)
+    assert direct.torsion.elements == stored.elements
+    assert stored.It == pytest.approx(direct.torsion.It)
     assert stored.Iomega is not None
     assert stored.It != p.precomputed(simplified=True).It
     assert stored.Asy * stored.Cyy == pytest.approx(1)
-    assert stored.kappa_y == pytest.approx(0.53108674)
+    assert stored.kappa_y == pytest.approx(direct.kappa_y)
     assert rs.standard("rectangle", b=140, h=200).precomputed().kappa_z == pytest.approx(5/6)
     assert rs.standard("rectangle", b=141, h=200).precomputed() is None
     assert rs.parametric("ibeam", **p.dimensions).precomputed() is None
@@ -110,3 +112,26 @@ def test_precomputed_table():
     assert "It" not in beams.to_dataframe()
     missing = rs.catalog("round")[:3].to_dataframe(include_precomputed=True, simplified=True)
     assert missing["It"].isna().all()
+
+
+def test_catalog_identity():
+    info = next(c for c in rs.catalogs() if c.id == "gost-35087-2024-beam")
+    assert info.family == "ibeam"
+    assert len(rs.catalog(info.family, catalog_id=info.id)) == info.count
+    assert rs.profile(info.family, "30Ш1", catalog_id=info.id).subclass == "Ш"
+    assert rs.subclasses(info.family, catalog_id=info.id) == rs.subclasses(info.family)
+    with pytest.raises(ValueError):
+        rs.profile("channel", "5У", catalog_id=info.id)
+
+
+def test_poisson_table():
+    p = rs.profile("ibeam", "30Б1")
+    assert rs.CATALOG_NU == (0., .1, .2, .3, .4, .5)
+    series = [p.precomputed(nu=nu) for nu in rs.CATALOG_NU]
+    assert [v.nu for v in series] == list(rs.CATALOG_NU)
+    assert len({v.It for v in series}) == len({v.Iomega for v in series}) == 1
+    assert series[0].kappa_y != series[-1].kappa_y
+    assert p.precomputed(nu=.35) is None
+    assert p.precomputed(nu=.1 + .2) == series[3]
+    assert rs.catalog("ibeam")[:4].to_dataframe(include_precomputed=True,nu=.4)["nu"].eq(.4).all()
+    assert p.shear(nu=.5, elements=400).nu == .5

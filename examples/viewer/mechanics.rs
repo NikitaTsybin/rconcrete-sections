@@ -11,32 +11,10 @@ pub struct Job {
     form: Representation,
 }
 
-// Family, standard, designation, representation and nominal dimensions.
-type Key = (String, String, String, String, String);
-pub fn register(
-    jobs: &mut Vec<Job>,
-    shape: &Shape,
-    name: &str,
-    dims: &Value,
-    form: Representation,
-) -> usize {
+type Key = rconcrete_sections::MechanicsKey;
+pub fn register(jobs: &mut Vec<Job>, shape: &Shape, form: Representation) -> usize {
     let index = jobs.len();
-    let (family, standard) = match shape {
-        Shape::Rolled(p) => (p.family.label(), p.family.standard()),
-        Shape::Standard(_) => ("standard", ""),
-        Shape::Parametric(_) => ("parametric", ""),
-    };
-    let repr = match form {
-        Representation::Original => "original",
-        Representation::Simplified => "simple",
-    };
-    let key = (
-        family.into(),
-        standard.into(),
-        name.into(),
-        repr.into(),
-        dims.to_string(),
-    );
+    let key = shape.mechanics_key(form).expect("Неизвестный сортамент");
     jobs.push(Job {
         key,
         #[cfg(any(feature = "torsion", all(test, feature = "precomputed")))]
@@ -60,26 +38,40 @@ fn calculate(job: &Job) -> Value {
         _ => false,
     };
     let analytical = if exact {
-        shape.torsion(form, 2400).ok().map(|t| t.result.it)
+        shape
+            .torsion(form, rconcrete_sections::CATALOG_ELEMENTS)
+            .ok()
+            .map(|t| t.result.it)
     } else {
         None
     };
-    let shear = match shape.shear(form, 2400, 0.) {
-        Ok(v) => v,
-        Err(e) => {
-            eprintln!("{:?} · {e}", job.key);
-            return json!({"it":analytical,"error":e});
-        }
-    };
-    let a = shear.result;
-    let b = shear.coarse;
+    let solutions = shape
+        .shear_series(
+            form,
+            rconcrete_sections::CATALOG_ELEMENTS,
+            &rconcrete_sections::CATALOG_NU,
+        )
+        .unwrap_or_else(|e| panic!("{:?} · {e}", job.key));
     let change = |x: f64, y: f64| ((x - y) / x).abs();
-    json!({"it":analytical.unwrap_or(a.torsion.it),"iw":a.torsion.i_omega,
-        "k":a.kappa,"as":a.shear_areas,"c":a.compliance,"sc":a.center,
-        "n":a.torsion.elements,"analytic":exact,
-        "diff":[if exact {None} else {Some(change(a.torsion.it,b.torsion.it))},
-        a.torsion.i_omega.zip(b.torsion.i_omega).map(|(x,y)|change(x,y)),
-        change(a.kappa[0],b.kappa[0]),change(a.kappa[1],b.kappa[1])]})
+    let a = solutions[0].result.torsion;
+    let b = solutions[0].coarse.torsion;
+    let tc = rconcrete_sections::add(solutions[0].result.centroid, a.trefftz_offset);
+    let mut shear = serde_json::Map::new();
+    for solution in solutions {
+        let v = solution.result;
+        let c = solution.coarse;
+        shear.insert(
+            format!("{:.1}", solution.nu),
+            json!({
+                "k":v.kappa,"as":v.shear_areas,"c":v.compliance,"sc":v.center,
+                "diff":[change(v.kappa[0],c.kappa[0]),change(v.kappa[1],c.kappa[1])]
+            }),
+        );
+    }
+    json!({"it":analytical.unwrap_or(a.it),"iw":a.i_omega,"tc":tc,
+        "n":a.elements,"analytic":exact,"shear":shear,
+        "diff":[if exact {None} else {Some(change(a.it,b.it))},
+        a.i_omega.zip(b.i_omega).map(|(x,y)|change(x,y))]})
 }
 
 #[cfg(feature = "torsion")]
@@ -117,7 +109,10 @@ fn run(jobs: &[Job], file: &Path) -> Result<(), Box<dyn std::error::Error>> {
     for job in jobs {
         writeln!(data, "{}", json!([job.key, records[&job.key]]))?;
     }
-    fs::write(file, data)?;
+    assert_eq!(jobs.len(), records.len());
+    let temp = file.with_extension("jsonl.tmp");
+    fs::write(&temp, data)?;
+    fs::rename(temp, file)?;
     println!(
         "{} вариантов за {:.1} с",
         jobs.len(),
@@ -164,14 +159,29 @@ pub fn attach(groups: &mut [Value], jobs: &[Job]) -> Result<(), Box<dyn std::err
                         .unwrap() as usize;
                     if let Some(m) = results.get(&jobs[i].key) {
                         #[cfg(all(test, feature = "precomputed"))]
-                        assert_eq!(
-                            json!(jobs[i].shape.precomputed(jobs[i].form)),
-                            *m,
-                            "{:?}",
-                            jobs[i].key
-                        );
+                        for nu in rconcrete_sections::CATALOG_NU {
+                            let saved = jobs[i].shape.precomputed_at(jobs[i].form, nu).unwrap();
+                            let shear = &m["shear"][format!("{nu:.1}")];
+                            assert_eq!(json!(saved.it), m["it"]);
+                            assert_eq!(json!(saved.i_omega), m["iw"]);
+                            assert_eq!(json!(saved.elements), m["n"]);
+                            assert_eq!(json!(saved.kappa), shear["k"]);
+                            assert_eq!(json!(saved.shear_areas), shear["as"]);
+                            assert_eq!(json!(saved.compliance), shear["c"]);
+                            assert_eq!(json!(saved.center), shear["sc"]);
+                            assert_eq!(json!(saved.trefftz_center), m["tc"]);
+                            assert_eq!(
+                                json!(saved.changes),
+                                json!([
+                                    m["diff"][0],
+                                    m["diff"][1],
+                                    shear["diff"][0],
+                                    shear["diff"][1]
+                                ])
+                            );
+                        }
                         view["mech"] = m.clone();
-                        if m.get("k").is_some() {
+                        if m.get("shear").is_some() {
                             count += 1;
                         }
                     }
@@ -179,6 +189,6 @@ pub fn attach(groups: &mut [Value], jobs: &[Job]) -> Result<(), Box<dyn std::err
             }
         }
     }
-    println!("Кручение и сдвиг · {count}/{}", jobs.len());
+    eprintln!("Кручение и сдвиг · {count}/{}", jobs.len());
     Ok(())
 }

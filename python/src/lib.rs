@@ -1,7 +1,7 @@
 //! Только преобразование аргументов и результатов. Вычисления выполняет rconcrete-sections.
 use pyo3::{exceptions::PyValueError, prelude::*};
 use sections::{
-    rolled::{Family, Representation},
+    rolled::{Catalog, Family, Representation, CATALOGS},
     torsion::{shear_parts, Shear, ShearSolution, Solution, Torsion},
     Outline, Properties, Shape,
 };
@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 type Pair = (f64, f64);
 type Values = BTreeMap<&'static str, Option<f64>>;
-type Sample = (f64, Option<f64>, usize, usize, f64, f64);
+type Sample = (f64, Option<f64>, usize, usize, f64, f64, Pair);
 type TorsionData = (&'static str, Sample, Option<Sample>);
 
 fn key(f: Family) -> &'static str {
@@ -39,11 +39,41 @@ fn families() -> Vec<(&'static str, &'static str, &'static str, usize)> {
 }
 
 #[pyfunction]
-fn subclasses(code: &str) -> PyResult<Vec<(&'static str, &'static str, usize)>> {
-    Ok(family(code)?
+fn catalogs() -> Vec<(&'static str, &'static str, &'static str, usize)> {
+    CATALOGS
+        .iter()
+        .map(|cat| (cat.id, key(cat.family), cat.standard, cat.profiles().len()))
+        .collect()
+}
+
+fn select_catalog(code: &str, id: Option<&str>) -> PyResult<&'static Catalog> {
+    let f = family(code)?;
+    match id {
+        None => Ok(f.primary_catalog()),
+        Some(id) => f.catalogs().find(|c| c.id == id).ok_or_else(|| {
+            PyValueError::new_err(format!("В семействе {code} нет сортамента {id}"))
+        }),
+    }
+}
+
+#[pyfunction(signature=(code, catalog_id=None))]
+fn subclasses(
+    code: &str,
+    catalog_id: Option<&str>,
+) -> PyResult<Vec<(&'static str, &'static str, usize)>> {
+    let cat = select_catalog(code, catalog_id)?;
+    Ok(cat
+        .family
         .subclasses()
         .iter()
-        .map(|s| (s.code, s.label, s.profiles().count()))
+        .filter_map(|s| {
+            let n = cat
+                .profiles()
+                .iter()
+                .filter(|p| p.subclass() == Some(*s))
+                .count();
+            (n > 0).then_some((s.code, s.label, n))
+        })
         .collect())
 }
 
@@ -84,6 +114,7 @@ fn sample(r: Solution) -> Sample {
         r.iterations,
         r.residual,
         r.area_difference,
+        r.trefftz_offset.into(),
     )
 }
 fn pack(t: Torsion) -> TorsionData {
@@ -140,6 +171,7 @@ type Stored = (
     [Option<f64>; 4],
     f64,
     usize,
+    Pair,
 );
 
 fn form(simple: bool) -> Representation {
@@ -157,8 +189,9 @@ struct Handle {
 
 #[pymethods]
 impl Handle {
-    fn precomputed(&self, simple: bool) -> Option<Stored> {
-        let v = self.shape.precomputed(form(simple))?;
+    #[pyo3(signature=(simple,nu=0.0))]
+    fn precomputed(&self, simple: bool, nu: f64) -> Option<Stored> {
+        let v = self.shape.precomputed_at(form(simple), nu)?;
         Some((
             v.it,
             v.i_omega,
@@ -169,8 +202,9 @@ impl Handle {
             v.elements,
             v.analytical_it,
             v.changes,
-            sections::Precomputed::NU,
+            v.nu,
             sections::Precomputed::TARGET,
+            v.trefftz_center.into(),
         ))
     }
     fn subclass(&self) -> Option<&'static str> {
@@ -193,7 +227,7 @@ impl Handle {
             ("r", p.toe),
             ("i_pct", p.slope),
         ]);
-        Ok((p.name.clone(), p.family.standard(), dims))
+        Ok((p.name.clone(), p.catalog().map_or("", |c| c.standard), dims))
     }
     fn properties(&self, center: Pair, angle: f64, simple: bool) -> PyResult<Values> {
         self.shape
@@ -245,9 +279,10 @@ impl Handle {
     }
 }
 
-#[pyfunction(signature=(code, subclass=None))]
-fn catalog(code: &str, subclass: Option<&str>) -> PyResult<Vec<Handle>> {
-    let f = family(code)?;
+#[pyfunction(signature=(code, subclass=None, catalog_id=None))]
+fn catalog(code: &str, subclass: Option<&str>, catalog_id: Option<&str>) -> PyResult<Vec<Handle>> {
+    let cat = select_catalog(code, catalog_id)?;
+    let f = cat.family;
     let selected = subclass
         .map(|s| {
             let key = s.trim().to_uppercase();
@@ -260,7 +295,8 @@ fn catalog(code: &str, subclass: Option<&str>) -> PyResult<Vec<Handle>> {
                 })
         })
         .transpose()?;
-    Ok(f.profiles()
+    Ok(cat
+        .profiles()
         .iter()
         .filter(|p| selected.is_none() || p.subclass() == selected)
         .map(|p| Handle {
@@ -269,9 +305,9 @@ fn catalog(code: &str, subclass: Option<&str>) -> PyResult<Vec<Handle>> {
         .collect())
 }
 
-#[pyfunction]
-fn profile(code: &str, name: &str) -> PyResult<Handle> {
-    let p = family(code)?
+#[pyfunction(signature=(code, name, catalog_id=None))]
+fn profile(code: &str, name: &str, catalog_id: Option<&str>) -> PyResult<Handle> {
+    let p = select_catalog(code, catalog_id)?
         .find(name)
         .ok_or_else(|| PyValueError::new_err(format!("Профиль {name} не найден в {code}")))?;
     Ok(Handle {
@@ -359,7 +395,10 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("__version__", env!("CARGO_PKG_VERSION"))?;
     m.add_class::<Handle>()?;
     m.add_function(wrap_pyfunction!(templates, m)?)?;
+    m.add("CATALOG_ELEMENTS", sections::CATALOG_ELEMENTS)?;
+    m.add("CATALOG_NU", sections::CATALOG_NU.to_vec())?;
     m.add_function(wrap_pyfunction!(families, m)?)?;
+    m.add_function(wrap_pyfunction!(catalogs, m)?)?;
     m.add_function(wrap_pyfunction!(subclasses, m)?)?;
     m.add_function(wrap_pyfunction!(catalog, m)?)?;
     m.add_function(wrap_pyfunction!(profile, m)?)?;

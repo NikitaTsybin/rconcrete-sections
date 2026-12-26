@@ -57,17 +57,21 @@ const CHANNEL_CLASSES: &[Subclass] = &[
     Subclass::new(Channel, "С", "Специальные"),
 ];
 
+mod catalog;
+pub use catalog::{Catalog, CATALOGS};
+
 impl Profile {
-    /// Определяется по обозначению без изменения формата сохранённых профилей.
     pub fn subclass(&self) -> Option<Subclass> {
-        let series = self
-            .name
-            .trim_matches(|c: char| c.is_ascii_digit() || matches!(c, ',' | '.'));
-        let code = match self.family {
-            Beam => series, // В том числе 35К1,5 и 40К4,5.
-            // 16аУ, 18аП и специальные 14Са, 20Сб.
-            Channel => series.trim_start_matches('а').trim_end_matches(['а', 'б']),
-            _ => return None,
+        if self.family.subclasses().is_empty() {
+            return None;
+        }
+        let code = match self.series_id.as_deref() {
+            Some(code) => code,
+            // Старый проект хранит только семейство, полное обозначение и размеры.
+            None if self.catalog_id.is_none() && !self.name.is_empty() => {
+                self.family.find(&self.name)?.series_id.as_deref()?
+            }
+            None => return None,
         };
         self.family
             .subclasses()
@@ -100,47 +104,18 @@ impl Family {
             Round => "Труба круглая",
         }
     }
-    pub fn standard(self) -> &'static str {
-        match self {
-            Beam => "ГОСТ 35087-2024",
-            Channel => "ГОСТ 8240-97",
-            Equal => "ГОСТ 8509-93",
-            Unequal => "ГОСТ 8510-86",
-            Square | Rect => "ГОСТ 30245-2003",
-            Round => "ГОСТ 10704-91 · изм. 3",
-        }
-    }
-    pub fn tsv(self) -> &'static str {
-        match self {
-            Beam => include_str!("../data/ibeam.tsv"),
-            Channel => include_str!("../data/channel.tsv"),
-            Equal => include_str!("../data/angle.tsv"),
-            Unequal => include_str!("../data/angle_u.tsv"),
-            Square => include_str!("../data/square.tsv"),
-            Rect => include_str!("../data/box.tsv"),
-            Round => include_str!("../data/round.tsv"),
-        }
-    }
-    /// Семейство и обозначение идентифицируют профиль в пределах одной редакции каталога.
-    pub fn profiles(self) -> &'static [Profile] {
-        use std::sync::OnceLock;
-        static TABLES: [OnceLock<Vec<Profile>>; Family::ALL.len()] =
-            [const { OnceLock::new() }; Family::ALL.len()];
-        TABLES[self as usize].get_or_init(|| {
-            self.parse(self.tsv())
-                .expect("Повреждён встроенный сортамент")
-        })
-    }
-
-    pub fn find(self, name: &str) -> Option<&'static Profile> {
-        let key = normalized(name);
-        self.profiles().iter().find(|p| normalized(&p.name) == key)
-    }
-
-    /// Проверка добавляемой таблицы того же формата. Без чтения файлов и глобальных изменений.
     pub fn parse(self, tsv: &str) -> Result<Vec<Profile>> {
+        self.primary_catalog().parse(tsv)
+    }
+    fn parse_catalog(self, tsv: &str, catalog_id: &str) -> Result<Vec<Profile>> {
         let mut lines = tsv.trim_start_matches('\u{feff}').lines();
-        if lines.next() != Some("name\th\tb\ts\tt\tR\tr\ti_pct") {
+        let has_series = !self.subclasses().is_empty();
+        let header = if has_series {
+            "name\th\tb\ts\tt\tR\tr\ti_pct\tseries_id"
+        } else {
+            "name\th\tb\ts\tt\tR\tr\ti_pct"
+        };
+        if lines.next() != Some(header) {
             return Err(format!("{} · неверная шапка TSV", self.label()));
         }
         let mut names = std::collections::HashSet::new();
@@ -165,6 +140,15 @@ impl Family {
                 }
             }
             let [h, b, s, t, root, toe, mut slope] = dims;
+            let series_id = if has_series {
+                let code = cells.next().unwrap_or_default();
+                if !self.subclasses().iter().any(|c| c.code == code) {
+                    return Err(err("Не указан или неизвестен series_id"));
+                }
+                Some(code.to_owned())
+            } else {
+                None
+            };
             if cells.next().is_some()
                 || h <= 0.
                 || b <= 0.
@@ -177,11 +161,13 @@ impl Family {
                 return Err(err("Проверьте столбцы и габариты"));
             }
             // Для серии У в исходных данных нет единственного номинального уклона.
-            if self == Channel && name.ends_with('У') && slope == 0. {
+            if self == Channel && series_id.as_deref() == Some("У") && slope == 0. {
                 slope = 8.;
             }
             let profile = Profile {
                 family: self,
+                catalog_id: Some(catalog_id.to_owned()),
+                series_id,
                 name: name.to_owned(),
                 h,
                 b,
@@ -218,6 +204,10 @@ pub fn normalized(s: &str) -> String {
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Profile {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub catalog_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub series_id: Option<String>,
     pub family: Family,
     pub name: String,
     pub h: f64,
@@ -372,7 +362,9 @@ impl Profile {
         if self.slope < 0. || !self.slope.is_finite() {
             return Err("Проверьте уклон полок".into());
         }
-        if self.family == Channel && self.name.ends_with('У') && !(4.0..=10.0).contains(&self.slope)
+        if self.family == Channel
+            && self.subclass().is_some_and(|s| s.code == "У")
+            && !(4.0..=10.0).contains(&self.slope)
         {
             return Err("Для швеллеров У укажите уклон от 4 до 10 %".into());
         }

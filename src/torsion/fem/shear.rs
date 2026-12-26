@@ -84,86 +84,93 @@ pub(in crate::torsion) fn combined(
     area: f64,
     origin: Point,
     target: usize,
-    nu: f64,
+    values: &[f64],
     open: bool,
-) -> Result<ShearSolution> {
+) -> Result<Vec<ShearSolution>> {
     let (mut elements, n) = mesh(rings, target, area, polygons)?;
     let (moments, shift) = Moments::central(&mut elements)?;
     let centroid = add(origin, shift);
     let system = System::assemble(&elements, n);
     let torsion = torsion(&elements, &system, area, open)?;
-    let mut loads = [vec![0.; n], vec![0.; n]];
-    for e in &elements {
-        quadrature(e, |weight, l, p, g| {
-            let (f, correction) = moments.fields(p, nu);
-            for i in 0..6 {
-                let shape = if i < 3 {
-                    l[i] * (2. * l[i] - 1.)
-                } else {
-                    4. * l[i - 3] * l[(i - 2) % 3]
-                };
-                for j in 0..2 {
-                    loads[j][e.nodes[i]] += weight * (shape * f[j] + dot(g[i], correction[j]));
+    values
+        .iter()
+        .map(|&nu| {
+            let mut loads = [vec![0.; n], vec![0.; n]];
+            for e in &elements {
+                quadrature(e, |weight, l, p, g| {
+                    let (f, correction) = moments.fields(p, nu);
+                    for i in 0..6 {
+                        let shape = if i < 3 {
+                            l[i] * (2. * l[i] - 1.)
+                        } else {
+                            4. * l[i - 3] * l[(i - 2) % 3]
+                        };
+                        for j in 0..2 {
+                            loads[j][e.nodes[i]] +=
+                                weight * (shape * f[j] + dot(g[i], correction[j]));
+                        }
+                    }
+                });
+            }
+            for rhs in &mut loads {
+                rhs[0] = 0.;
+            }
+            let (uy, iy, ry) = system.solve(&loads[0])?;
+            let (uz, iz, rz) = system.solve(&loads[1])?;
+            let mut parts = vec![ShearPart::default(); polygons.len()];
+            let mut force = [[0.; 2]; 2];
+            let mut torque = [0.; 2];
+            for e in &elements {
+                let part = &mut parts[e.part];
+                part.area += e.area;
+                part.elements += 1;
+                quadrature(e, |weight, _, p, g| {
+                    let (_, correction) = moments.fields(p, nu);
+                    let mut stress = correction.map(|v| mul(v, -1.));
+                    for (grad, k) in g.into_iter().zip(e.nodes) {
+                        stress[0] = add(stress[0], mul(grad, uy[k]));
+                        stress[1] = add(stress[1], mul(grad, uz[k]));
+                    }
+                    for j in 0..2 {
+                        let t = stress[j];
+                        part.compliance[j] += weight * dot(t, t);
+                        force[j] = add(force[j], mul(t, weight));
+                        torque[j] += weight * (p[0] * t[1] - p[1] * t[0]);
+                    }
+                    part.compliance[2] += weight * dot(stress[0], stress[1]);
+                });
+            }
+            for (i, t) in force.iter().enumerate() {
+                for (j, &v) in t.iter().enumerate() {
+                    let expected = if i == j { 1. } else { 0. };
+                    if !v.is_finite() || (v - expected).abs() > 1e-6 {
+                        return Err("Нарушено равновесие при сдвиге".into());
+                    }
                 }
             }
-        });
-    }
-    for rhs in &mut loads {
-        rhs[0] = 0.;
-    }
-    let (uy, iy, ry) = system.solve(&loads[0])?;
-    let (uz, iz, rz) = system.solve(&loads[1])?;
-    let mut parts = vec![ShearPart::default(); polygons.len()];
-    let mut force = [[0.; 2]; 2];
-    let mut torque = [0.; 2];
-    for e in &elements {
-        let part = &mut parts[e.part];
-        part.area += e.area;
-        part.elements += 1;
-        quadrature(e, |weight, _, p, g| {
-            let (_, correction) = moments.fields(p, nu);
-            let mut stress = correction.map(|v| mul(v, -1.));
-            for (grad, k) in g.into_iter().zip(e.nodes) {
-                stress[0] = add(stress[0], mul(grad, uy[k]));
-                stress[1] = add(stress[1], mul(grad, uz[k]));
+            let compliance =
+                std::array::from_fn(|i| parts.iter().map(|p| p.compliance[i]).sum::<f64>());
+            let [yy, zz, yz] = compliance;
+            if !compliance.iter().chain(&torque).all(|x| x.is_finite())
+                || yy <= 0.
+                || zz <= 0.
+                || yy * zz <= yz * yz
+            {
+                return Err("Вырожденная матрица податливости сдвига".into());
             }
-            for j in 0..2 {
-                let t = stress[j];
-                part.compliance[j] += weight * dot(t, t);
-                force[j] = add(force[j], mul(t, weight));
-                torque[j] += weight * (p[0] * t[1] - p[1] * t[0]);
-            }
-            part.compliance[2] += weight * dot(stress[0], stress[1]);
-        });
-    }
-    for (i, t) in force.iter().enumerate() {
-        for (j, &v) in t.iter().enumerate() {
-            let expected = if i == j { 1. } else { 0. };
-            if !v.is_finite() || (v - expected).abs() > 1e-6 {
-                return Err("Нарушено равновесие при сдвиге".into());
-            }
-        }
-    }
-    let compliance = std::array::from_fn(|i| parts.iter().map(|p| p.compliance[i]).sum::<f64>());
-    let [yy, zz, yz] = compliance;
-    if !compliance.iter().chain(&torque).all(|x| x.is_finite())
-        || yy <= 0.
-        || zz <= 0.
-        || yy * zz <= yz * yz
-    {
-        return Err("Вырожденная матрица податливости сдвига".into());
-    }
-    let shear_areas = [1. / yy, 1. / zz];
-    Ok(ShearSolution {
-        torsion,
-        area: moments.area,
-        kappa: mul(shear_areas, 1. / moments.area),
-        shear_areas,
-        compliance,
-        center: add(centroid, [torque[1], -torque[0]]),
-        centroid,
-        iterations: [iy, iz],
-        residuals: [ry, rz],
-        parts,
-    })
+            let shear_areas = [1. / yy, 1. / zz];
+            Ok(ShearSolution {
+                torsion,
+                area: moments.area,
+                kappa: mul(shear_areas, 1. / moments.area),
+                shear_areas,
+                compliance,
+                center: add(centroid, [torque[1], -torque[0]]),
+                centroid,
+                iterations: [iy, iz],
+                residuals: [ry, rz],
+                parts,
+            })
+        })
+        .collect()
 }

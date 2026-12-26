@@ -9,6 +9,8 @@ from typing import overload
 from . import _core
 
 __version__ = _core.__version__
+CATALOG_ELEMENTS = _core.CATALOG_ELEMENTS
+CATALOG_NU = tuple(_core.CATALOG_NU)
 Point = tuple[float, float]
 Ring = tuple[Point, ...]
 Coordinates = Iterable[Iterable[float]]
@@ -18,6 +20,14 @@ Coordinates = Iterable[Iterable[float]]
 class Family:
     key: str
     label: str
+    standard: str
+    count: int
+
+
+@dataclass(frozen=True, slots=True)
+class CatalogInfo:
+    id: str
+    family: str
     standard: str
     count: int
 
@@ -74,6 +84,7 @@ class Sample:
     iterations: int
     residual: float
     area_difference: float
+    trefftz_offset: Point
 
 
 def _change(a: float | None, b: float | None) -> float | None:
@@ -206,6 +217,8 @@ class Precomputed:
     change_kappa_z: float
     nu: float
     target: int
+    yt: float
+    zt: float
 
     @property
     def compliance(self) -> tuple[Point, Point]:
@@ -229,13 +242,13 @@ class Profile:
         """Код серии сортамента, если она предусмотрена."""
         return self._handle.subclass()
 
-    def precomputed(self, *, simplified: bool = False) -> Precomputed | None:
+    def precomputed(self, *, simplified: bool = False, nu: float = 0.0) -> Precomputed | None:
         """Характеристики из каталога или None. Пересчёт не запускается."""
-        data = self._handle.precomputed(simplified)
+        data = self._handle.precomputed(simplified, nu)
         if data is None:
             return None
-        it, iw, k, areas, c, sc, n, analytic, changes, nu, target = data
-        return Precomputed(it, iw, *k, *areas, *c, *sc, n, analytic, *changes, nu, target)
+        it, iw, k, areas, c, sc, n, analytic, changes, nu, target, tc = data
+        return Precomputed(it, iw, *k, *areas, *c, *sc, n, analytic, *changes, nu, target, *tc)
 
     def properties(self, *, center: Point = (0, 0), angle: float = 0,
                    simplified: bool = False) -> Properties:
@@ -252,12 +265,12 @@ class Profile:
         """Пары углов упрощённых блоков в локальных осях или пустой кортеж."""
         return tuple(self._handle.rectangles())
 
-    def shear(self, *, nu: float = 0.0, elements: int = 2400, simplified: bool = False,
+    def shear(self, *, nu: float = 0.0, elements: int = CATALOG_ELEMENTS, simplified: bool = False,
               center: Point = (0, 0), angle: float = 0) -> Shear:
         """Сдвиг и кручение на общей сетке. Центр сдвига в заданных осях."""
         return _shear(self._handle.shear(_point(center), angle, simplified, elements, nu), nu)
 
-    def torsion(self, *, elements: int = 2400, simplified: bool = False) -> Torsion:
+    def torsion(self, *, elements: int = CATALOG_ELEMENTS, simplified: bool = False) -> Torsion:
         """Отдельный расчёт кручения. elements задаёт ориентир мелкой сетки."""
         return _torsion(self._handle.torsion(simplified, elements))
 
@@ -280,7 +293,7 @@ class Catalog(Sequence[Profile]):
         return self._rows[index]
 
     def to_dataframe(self, *, include_properties: bool = False,
-                     include_precomputed: bool = False, simplified: bool = False):
+                     include_precomputed: bool = False, simplified: bool = False, nu: float = 0.0):
         """Таблица pandas с размерами и при необходимости характеристиками."""
         import pandas as pd
         rows = []
@@ -290,7 +303,7 @@ class Catalog(Sequence[Profile]):
             if include_properties:
                 row.update(p.properties(simplified=simplified).as_dict())
             if include_precomputed:
-                saved = p.precomputed(simplified=simplified)
+                saved = p.precomputed(simplified=simplified, nu=nu)
                 row.update(saved.as_dict() if saved is not None
                            else dict.fromkeys(Precomputed.__annotations__))
             rows.append(row)
@@ -306,18 +319,23 @@ def _rolled(family: str, handle: _core.Handle) -> Profile:
     return Profile("rolled", family, name, standard_name, MappingProxyType(dimensions), handle)
 
 
-def subclasses(family: str) -> tuple[Subclass, ...]:
+def catalogs() -> tuple[CatalogInfo, ...]:
+    """Все зарегистрированные сортаменты с постоянными идентификаторами."""
+    return tuple(CatalogInfo(*row) for row in _core.catalogs())
+
+
+def subclasses(family: str, *, catalog_id: str | None = None) -> tuple[Subclass, ...]:
     """Доступные серии и количество профилей в каждой из них."""
-    return tuple(Subclass(*row) for row in _core.subclasses(family))
+    return tuple(Subclass(*row) for row in _core.subclasses(family, catalog_id))
 
 
-def catalog(family: str, *, subclass: str | None = None) -> Catalog:
+def catalog(family: str, *, subclass: str | None = None, catalog_id: str | None = None) -> Catalog:
     """Все профили семейства или только указанная серия, например subclass="Ш"."""
-    return Catalog(family, tuple(_rolled(family, p) for p in _core.catalog(family, subclass)))
+    return Catalog(family, tuple(_rolled(family, p) for p in _core.catalog(family, subclass, catalog_id)))
 
 
-def profile(family: str, name: str) -> Profile:
-    return _rolled(family, _core.profile(family, name))
+def profile(family: str, name: str, *, catalog_id: str | None = None) -> Profile:
+    return _rolled(family, _core.profile(family, name, catalog_id))
 
 
 @dataclass(frozen=True, slots=True)
@@ -360,19 +378,19 @@ def properties(outer: Coordinates, holes: Iterable[Coordinates] = ()) -> Propert
 
 
 def torsion(outer: Coordinates, holes: Iterable[Coordinates] = (), *,
-            open_profile: bool = False, elements: int = 2400) -> Torsion:
+            open_profile: bool = False, elements: int = CATALOG_ELEMENTS) -> Torsion:
     """МКЭ по контуру. Для открытого профиля укажите open_profile=True для Iω."""
     return _torsion(_core.torsion(_ring(outer), [_ring(h) for h in holes],
                                   open_profile, elements))
 
 
 def shear(outer: Coordinates, holes: Iterable[Coordinates] = (), *,
-          nu: float = 0.0, elements: int = 2400) -> Shear:
+          nu: float = 0.0, elements: int = CATALOG_ELEMENTS) -> Shear:
     """Расчёт по многоугольному контуру с отверстиями."""
     return _shear(_core.shear([(_ring(outer), [_ring(h) for h in holes])], elements, nu), nu)
 
 
-def shear_parts(parts: Iterable[Contour], *, nu: float = 0.0, elements: int = 2400) -> Shear:
+def shear_parts(parts: Iterable[Contour], *, nu: float = 0.0, elements: int = CATALOG_ELEMENTS) -> Shear:
     """Совместная работа однородных частей с общей гранью и без перекрытий."""
     paths = [(_ring(c.outer), [_ring(h) for h in c.holes]) for c in parts]
     return _shear(_core.shear(paths, elements, nu), nu)

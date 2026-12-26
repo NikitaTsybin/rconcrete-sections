@@ -159,7 +159,8 @@ fn profiles_by_subclass() {
 fn stored_values_require_the_same_section_and_form() {
     let beam = Family::Beam.find("30Б1").unwrap();
     let v = beam.precomputed(Original).unwrap();
-    assert_eq!(v.it, 85196.42852393199);
+    // Independent sectionproperties reference, see verification/comparison.csv.
+    assert!((v.it / 85180.55 - 1.).abs() < 0.001);
     assert!(v.i_omega.is_some());
     assert_ne!(v.it, beam.precomputed(Simplified).unwrap().it);
     let mut modified = beam.clone();

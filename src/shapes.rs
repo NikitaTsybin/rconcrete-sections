@@ -162,6 +162,8 @@ impl Parametric {
             Self::Tee { .. } => return None,
         };
         Some(Profile {
+            catalog_id: None,
+            series_id: None,
             family,
             name: String::new(),
             b,

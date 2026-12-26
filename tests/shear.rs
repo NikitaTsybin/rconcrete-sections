@@ -49,7 +49,7 @@ fn disconnected_or_overlapping_rejected() {
     ] {
         assert!(shear_parts(&[rect(10., 10., 0., 0.), other], 400, 0.).is_err());
     }
-    for nu in [0.5, -1., f64::NAN] {
+    for nu in [0.50001, -1., f64::NAN] {
         assert!(rect(10., 10., 0., 0.).shear(400, nu).is_err());
     }
 }
@@ -93,5 +93,42 @@ fn double_beam() {
             near(r.kappa[i], kappa[i], 0.001);
             near(r.center[i], 0., 0.03);
         }
+    }
+}
+
+#[test]
+#[cfg(feature = "precomputed")]
+fn stored_shear_and_incompressible_limit() {
+    for (family, name) in [
+        (Family::Beam, "30Б1"),
+        (Family::Channel, "16аП"),
+        (Family::Unequal, "100×63×8"),
+    ] {
+        let shape = Shape::Rolled(family.find(name).unwrap().clone());
+        let exact = shape
+            .shear_series(
+                Original,
+                rconcrete_sections::CATALOG_ELEMENTS,
+                &[0., 0.3, 0.499999999, 0.5],
+            )
+            .unwrap();
+        for index in [0, 1, 3] {
+            let nu = exact[index].nu;
+            let stored = shape.precomputed_at(Original, nu).unwrap();
+            let calc = &exact[index].result;
+            for k in 0..2 {
+                near(stored.kappa[k], calc.kappa[k], 2e-6);
+                near(stored.center[k], calc.center[k], 1e-4);
+                near(
+                    stored.trefftz_center[k],
+                    calc.centroid[k] + calc.torsion.trefftz_offset[k],
+                    1e-4,
+                );
+                near(stored.trefftz_center[k], exact[0].result.center[k], 1e-4);
+                near(exact[2].result.kappa[k], exact[3].result.kappa[k], 1e-8);
+            }
+            near(stored.it / calc.torsion.it, 1., 1e-6);
+        }
+        assert!(shape.precomputed_at(Original, 0.35).is_none());
     }
 }

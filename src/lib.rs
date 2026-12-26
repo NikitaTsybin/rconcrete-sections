@@ -3,6 +3,8 @@
 mod precomputed;
 #[cfg(feature = "precomputed")]
 pub use precomputed::Precomputed;
+mod mechanics_key;
+pub use mechanics_key::{MechanicsKey, CATALOG_ELEMENTS, CATALOG_NU};
 mod properties;
 pub mod rolled;
 mod shapes;

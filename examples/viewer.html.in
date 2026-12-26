@@ -44,6 +44,10 @@ button:hover{background:#edf4f6}
 #tools{position:absolute;bottom:14px;right:14px;gap:2px;box-shadow:0 2px 6px #24364a14}
 #tools button{font-size:18px;line-height:1;padding:7px 10px}
 footer{justify-content:space-between;flex-wrap:wrap;gap:5px}
+footer .row{flex-wrap:wrap;gap:6px 14px}
+footer b{font:italic bold 16px Georgia}
+footer label:has(input:disabled){opacity:.5}
+#drawing .tag{font:bold 13px "Segoe UI",sans-serif}
 label{display:flex;align-items:center;gap:6px}
 input[type=checkbox]{accent-color:var(--teal);width:15px;height:15px;margin:0}
 article{border-left:1px solid var(--line);padding:20px;overflow:auto}
@@ -58,9 +62,13 @@ hr{border:none;border-top:1px solid var(--line);margin:18px 0}
 #values small,#values i{flex-shrink:0}
 #values small{color:var(--soft);width:35px;font-size:12px}
 #values sup,td sup{font-size:.76em;line-height:0}
-#metrics{width:auto;max-width:100%;margin-bottom:10px;font-size:13px}
-#controls #metrics{margin-bottom:0}
-#metricCard #metrics{width:100%}
+#metricCard{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:10px}
+#metrics,#units{width:auto;max-width:100%;font-size:13px;min-width:0}
+#metricCard #metrics{flex:1 1 184px}
+#units{width:64px;flex-shrink:0;padding:0 6px}
+#nu{width:98px;font-size:13px;padding:0 6px;flex-shrink:0}
+#metricCard #nu{flex:1 0 98px}
+#sourceMode{color:var(--teal);font-size:13px;margin-left:10px}
 #values .caption{font-size:13px;font-weight:600;color:var(--teal);margin-top:12px}
 #values [title],th[title]{cursor:help}
 #details{font-size:12px;color:var(--soft);line-height:1.55}
@@ -95,7 +103,7 @@ tr[aria-selected=true] td:first-child{box-shadow:inset 4px 0 var(--teal),1px 0 #
 </style>
 <header>
 <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#007769"/><path d="M7 6H25V10H18V22H25V26H7V22H14V10H7Z" fill="white"/></svg>
-<strong>RConcrete <span>Sections</span></strong><div id="summary"></div>
+<strong>RConcrete <span>Sections</span></strong><div id="summary"></div><span id="sourceMode" role="status">Снимок</span>
 </header>
 <main>
 <aside>
@@ -119,27 +127,37 @@ tr[aria-selected=true] td:first-child{box-shadow:inset 4px 0 var(--teal),1px 0 #
 <div id="sheet" tabindex="0" aria-label="Таблица сечений">
 <table aria-label="Размеры и геометрические характеристики"><thead><tr id="columns"></tr></thead><tbody id="profiles"></tbody></table>
 </div>
-<p id="method" hidden>Сдвиг при ν = 0. Центр сдвига отсчитан от центра габарита. Прочерк означает, что значение отсутствует.</p>
+<p id="method" hidden>Сдвиг при ν = 0. Смещения S и T отсчитаны от центра тяжести. Прочерк означает, что значение отсутствует.</p>
 <div id="board">
 <svg id="drawing" role="img"></svg>
 <div class="switch" id="tools"><button id="minus" title="Отдалить">−</button><button id="plus" title="Приблизить">+</button><button id="fit" title="Вписать всё">⛶</button></div>
 </div>
-<footer><div class="row"><label><input id="axes" type="checkbox" checked>Оси центра тяжести</label><label><input id="sizes" type="checkbox" checked>Размеры</label></div><span id="parts"></span></footer>
+<footer><div class="row">
+<label><input id="axes" type="checkbox" checked>Оси</label>
+<label><input id="sizes" type="checkbox" checked>Размеры</label>
+<label><input id="markC" type="checkbox" checked><b style="color:#b65527">C</b> Центр тяжести</label>
+<label><input id="markS" type="checkbox" checked><b style="color:#1469ca">S</b> Центр сдвига</label>
+<label title="Полюс Треффца"><input id="markT" type="checkbox" checked><b style="color:#8233b4">T</b> Центр кручения</label>
+</div><span id="parts"></span></footer>
 </section>
 <article>
 <h2 id="dimtitle"></h2>
 <div id="dimensions"></div>
 <hr>
 <div id="metricCard">
+<select id="nu" aria-label="Коэффициент Пуассона" title="Коэффициент Пуассона для сдвига. Значение 0,5 соответствует пределу несжимаемости."></select>
 <select id="metrics" aria-label="Группа характеристик">
 <option value="all">Все характеристики</option>
 <option value="geometry">Геометрия</option>
 <option value="mechanics">Кручение и сдвиг</option>
 </select>
+<select id="units" aria-label="Единицы характеристик" title="Базовая единица для характеристик сечения">
+<option value="1">мм</option><option value="10">см</option><option value="1000">м</option>
+</select>
 </div>
 <div id="values"></div>
 <div id="details"></div>
-<p class="hint">Координаты центров тяжести и сдвига, а также статические моменты отсчитаны от центра габарита. Ось y направлена вправо, z — вверх.</p>
+<p class="hint">Центры сдвига S и кручения T (по Треффцу) указаны относительно центра тяжести. Координаты центра тяжести и статические моменты отсчитаны от центра габарита. Ось y направлена вправо, z — вверх.</p>
 <p class="hint" id="note"></p>
 </article>
 </main>
@@ -152,7 +170,7 @@ const fmt=n=>n==null?'—':numbers.format(Number(n.toFixed(3))||0);
 const precise=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:6});
 function formatMetric(value,kind){
   if(value==null||!Number.isFinite(value))return '—';
-  if(kind==='compliance' && value!==0){
+  if(value!==0 && (kind==='compliance'||Math.abs(value)<0.001)){
     const [base,power]=value.toExponential(4).split('e');
     return base.replace('.',',')+' × 10<sup>'+Number(power)+'</sup>';
   }
@@ -263,7 +281,7 @@ el('original').onclick=()=>{simplified=false;tableDirty=true;show()};
 function geometry(row=current.row){return simplified&&row.simple||row.original}
 function setView(value){
   tabular=value;
-  (value?el('controls'):el('metricCard')).append(el('metrics'));
+  (value?el('controls'):el('metricCard')).append(el('metrics'),units,nu);
   document.querySelector('main').classList.toggle('tabular',value);
   el('sectionView').setAttribute('aria-pressed',!value);
   el('tableView').setAttribute('aria-pressed',value);
@@ -287,32 +305,97 @@ function selectItem(item,fromTable){
 }
 
 const dimKeys=['h','b','d','s','t','R','r','i_pct'];
-function properties(p){
-  return [['A',p.a,'мм²'],['y<sub>c</sub>',p.c[0],'мм'],['z<sub>c</sub>',p.c[1],'мм'],
+const units=el('units');
+const powers={'мм':1,'мм²':2,'мм³':3,'мм⁴':4,'мм⁶':6,'мм⁻²':-2};
+function convert(values){
+  const scale=+units.value;
+  if(scale===1)return values;
+  const symbol=units.selectedOptions[0].textContent;
+  return values.map(cell=>{
+    const [label,value,unit,...meta]=cell;
+    const power=powers[unit];
+    if(!power)return cell;
+    return [label,value==null?null:value/(scale**power),symbol+unit.slice(2),...meta];
+  });
+}
+try{
+  const saved=localStorage.getItem('rcSections.units');
+  if(['1','10','1000'].includes(saved))units.value=saved;
+}catch{}
+units.onchange=()=>{
+  try{localStorage.setItem('rcSections.units',units.value)}catch{}
+  tableDirty=true;
+  if(!items.length)return;
+  if(tabular)showTable();else showValues(geometry());
+};
+function properties(p){return convert(rawProperties(p))}
+function rawProperties(p){
+  return [['A',p.a,'мм²'],['y<sub>c</sub>',p.centered[0]?0:p.c[0],'мм'],['z<sub>c</sub>',p.centered[1]?0:p.c[1],'мм'],
     ['I<sub>y</sub>',p.i[0],'мм⁴'],['I<sub>z</sub>',p.i[1],'мм⁴'],['I<sub>yz</sub>',p.i[2],'мм⁴'],
     ['i<sub>y</sub>',p.r[0],'мм'],['i<sub>z</sub>',p.r[1],'мм'],
     ['W<sub>y−</sub>',p.w[0][0],'мм³'],['W<sub>y+</sub>',p.w[0][1],'мм³'],['W<sub>z−</sub>',p.w[1][0],'мм³'],['W<sub>z+</sub>',p.w[1][1],'мм³'],
     ['I₁',p.principal[0],'мм⁴'],['I₂',p.principal[1],'мм⁴'],['α',p.angle,'°'],
     ['S<sub>y</sub>',p.statics[0],'мм³'],['S<sub>z</sub>',p.statics[1],'мм³']];
 }
-const metrics=el('metrics');
+const metrics=el('metrics'),nu=el('nu');
+const labelNu=()=>nu.value.replace('.',',');
+const samples=new Set();
+for(const {row} of entries){
+  for(const form of [row.original,row.simple]){
+    for(const key of Object.keys(form?.mech?.shear||{}))samples.add(key);
+  }
+}
+for(const key of [...samples].sort((a,b)=>a-b)){
+  nu.add(new Option('ν = '+key.replace('.',','),key));
+}
+try{
+  const saved=localStorage.getItem('rcSections.nu');
+  if(samples.has(saved))nu.value=saved;
+}catch{}
+function updateNu(){
+  nu.hidden=metrics.value==='geometry'||!samples.size;
+  el('method').textContent='Сдвиг при ν = '+(labelNu()||'—')+'. Смещения S и T отсчитаны от центра тяжести. Прочерк означает, что значение отсутствует.';
+}
+nu.onchange=()=>{
+  try{localStorage.setItem('rcSections.nu',nu.value)}catch{}
+  tableDirty=true;
+  updateNu();
+  if(!items.length)return;
+  if(tabular)showTable();else{showValues(geometry());detailCard(geometry());draw()}
+};
+function sample(p){
+  const m=p.mech, shear=m?.shear?.[nu.value];
+  return shear?{...m,...shear,diff:m.diff.concat(shear.diff)}:m;
+}
 metrics.onchange=()=>{
   sheet.scrollLeft=0;
   tableDirty=true;
   show();
 };
-function mechanics(p){
-  const m=p.mech||{};
+function mechanics(p){return convert(rawMechanics(p))}
+// Keep symmetry corrections in model units, common to the drawing, card and table.
+function offsets(p,point){
+  if(!point||!point.every(Number.isFinite))return null;
+  return point.map((v,i)=>{
+    const d=v-p.c[i], span=p.bounds[1][i]-p.bounds[0][i];
+    return p.centered[i]||Math.abs(d)<=span*1e-12?0:d;
+  });
+}
+function rawMechanics(p){
+  const m=sample(p)||{}, s=offsets(p,m.sc), t=offsets(p,m.tc);
+  const compliance=i=>i===2 && m.c?.[i]!=null && p.centered.some(Boolean)?0:m.c?.[i];
   return [
     ['I<sub>t</sub>',m.it,'мм⁴','','Геометрическая характеристика свободного кручения'],
     ['I<sub>ω</sub>',m.iw,'мм⁶','','Секториальный момент инерции открытого профиля'],
-    ['κ<sub>y</sub>',m.k?.[0],'','factor','Коэффициент сдвига вдоль y при ν = 0'],
-    ['κ<sub>z</sub>',m.k?.[1],'','factor','Коэффициент сдвига вдоль z при ν = 0'],
+    ['κ<sub>y</sub>',m.k?.[0],'','factor','Коэффициент сдвига вдоль y при ν = '+labelNu()],
+    ['κ<sub>z</sub>',m.k?.[1],'','factor','Коэффициент сдвига вдоль z при ν = '+labelNu()],
     ['A<sub>s,y</sub>',m.as?.[0],'мм²','','Эффективная площадь сдвига вдоль y'],
     ['A<sub>s,z</sub>',m.as?.[1],'мм²','','Эффективная площадь сдвига вдоль z'],
-    ['y<sub>s</sub>',m.sc?.[0],'мм','','Координата центра сдвига по y от центра габарита'],
-    ['z<sub>s</sub>',m.sc?.[1],'мм','','Координата центра сдвига по z от центра габарита'],
-    ...['yy','zz','yz'].map((suffix,i)=>['C<sub>'+suffix+'</sub>',m.c?.[i],'мм⁻²','compliance','Податливость сдвига без множителя 1/G'])
+    ['Δy<sub>s</sub>',s?.[0],'мм','','Смещение центра сдвига по y относительно центра тяжести'],
+    ['Δz<sub>s</sub>',s?.[1],'мм','','Смещение центра сдвига по z относительно центра тяжести'],
+    ['Δy<sub>t</sub>',t?.[0],'мм','','Смещение центра кручения по Треффцу по y относительно центра тяжести'],
+    ['Δz<sub>t</sub>',t?.[1],'мм','','Смещение центра кручения по Треффцу по z относительно центра тяжести'],
+    ...['yy','zz','yz'].map((suffix,i)=>['C<sub>'+suffix+'</sub>',compliance(i),'мм⁻²','compliance','Податливость сдвига без множителя 1/G'])
   ];
 }
 function measured(p){
@@ -321,10 +404,10 @@ function measured(p){
   return properties(p).concat(mechanics(p));
 }
 function detailCard(p){
-  const panel=el('details'), m=p.mech;
+  const panel=el('details'), m=sample(p);
   panel.hidden=metrics.value==='geometry';
   if(panel.hidden)return;
-  if(!m?.diff){
+  if(!m?.k){
     panel.textContent=m?.error||'Прочерк означает, что значение отсутствует.';
     return;
   }
@@ -332,7 +415,7 @@ function detailCard(p){
     const d=m.diff[i];
     return d==null?'':key+' · '+fmt(100*d)+' %';
   }).filter(Boolean);
-  panel.innerHTML='<p>Сдвиг при ν = 0 · '+fmt(m.n)+' КЭ. '+(m.analytic?'I<sub>t</sub> вычислен аналитически. ':'')+
+  panel.innerHTML='<p>Сдвиг при ν = '+labelNu()+' · '+fmt(m.n)+' КЭ. '+(m.analytic?'I<sub>t</sub> вычислен аналитически. ':'')+
     (m.iw==null?'I<sub>ω</sub> выводится только для открытых профилей.':'')+'</p>'+
     '<details><summary>Изменение при сгущении сетки</summary><p>'+lines.join('<br>')+
     '</p>Модуль разности относительно результата на мелкой сетке.</details>';
@@ -380,6 +463,12 @@ function showTable(){
   selected.setAttribute('aria-selected',true);
   reveal(sheet,selected,el('columns').offsetHeight);
 }
+function showValues(p){
+  const rows=values=>values.map(([k,v,u,kind,help])=>'<div'+(help?' title="'+help+'"':'')+'><i>'+k+'</i><span>'+formatMetric(v,kind)+'</span><small>'+u+'</small></div>').join('');
+  el('values').innerHTML=metrics.value==='all'
+    ?rows(properties(p))+'<div class="caption">Кручение и сдвиг</div>'+rows(mechanics(p))
+    :rows(measured(p));
+}
 function show(){
   const {row,g,index}=current, p=geometry();
   if(+options.value!==index)setFamily(index);
@@ -390,30 +479,63 @@ function show(){
   el('forms').hidden=tabular ? !items.some(x=>x.row.simple) : !row.simple;
   el('simple').setAttribute('aria-pressed',simplified);
   el('original').setAttribute('aria-pressed',!simplified);
+  updateNu();
   el('method').hidden=metrics.value==='geometry';
   if(tabular){showTable();return}
   el('parts').textContent=p.parts?'Прямоугольников · '+p.parts.length:'';
   el('dimtitle').textContent=p.parts?'Исходные размеры, мм':'Размеры, мм';
   el('dimensions').innerHTML=dimKeys.filter(k=>k in row.dims)
     .map(k=>'<div><i>'+(k==='i_pct'?'i, %':k)+'</i><b>'+fmt(row.dims[k])+'</b></div>').join('');
-  const rows=values=>values.map(([k,v,u,kind,help])=>'<div'+(help?' title="'+help+'"':'')+'><i>'+k+'</i><span>'+formatMetric(v,kind)+'</span><small>'+u+'</small></div>').join('');
-  el('values').innerHTML=metrics.value==='all'
-    ?rows(properties(p))+'<div class="caption">Кручение и сдвиг</div>'+rows(mechanics(p))
-    :rows(measured(p));
+  showValues(p);
   detailCard(p);
   el('note').textContent=p.parts?'Расчёт по прямоугольникам без радиусов и уклонов.':'Характеристики вычислены по контуру библиотекой RConcrete Sections.';
   fit();
 }
 let zoom=1, dx=0, dy=0, drag=null;
 function fit(){zoom=1; dx=dy=0; draw()}
+function centers(p){
+  const m=sample(p)||{}, visible=[];
+  for(const [id,d,color] of [['C',[0,0],'#b65527'],['S',offsets(p,m.sc),'#1469ca'],['T',offsets(p,m.tc),'#8233b4']]){
+    const control=el('mark'+id);
+    control.disabled=!d;
+    if(d && control.checked)visible.push({id,d,color});
+  }
+  return visible;
+}
+function centerMarks(points,cx,cy,scale){
+  const groups=[];
+  for(const item of points){
+    const x=cx+scale*item.d[0], y=cy-scale*item.d[1];
+    let group=groups.find(g=>Math.hypot(g.x-x,g.y-y)<12);
+    if(!group){group={x,y,items:[]};groups.push(group)}
+    group.items.push({...item,x,y});
+  }
+  let out='';
+  for(const {x,y,items} of groups){
+    const title=items.map(({id,d})=>id+' · Δy = '+fmt(d[0])+' мм, Δz = '+fmt(d[1])+' мм').join('&#10;');
+    const names=items.map(p=>p.id).join('');
+    out+='<g class="tag" data-centers="'+names+'"><title>'+title+'</title>';
+    // Concentric rings for coincident markers. Nearby points keep their own true coordinates.
+    items.forEach((v,i)=>{
+      out+='<circle cx="'+v.x+'" cy="'+v.y+'" r="'+(4+3*(items.length-1-i))+'" fill="white" stroke="'+v.color+'" stroke-width="2.5"/>';
+    });
+    const text=items.map(({id,color})=>'<tspan fill="'+color+'">'+id+'</tspan>').join('<tspan fill="#60768a">·</tspan>');
+    out+='<text x="'+x+'" y="'+(y-10-3*items.length)+'" text-anchor="middle" stroke="white" stroke-width="4" paint-order="stroke">'+text+'</text></g>';
+  }
+  return out;
+}
 function draw(){
   if(tabular)return;
   const p=geometry(), w=drawing.clientWidth, h=drawing.clientHeight;
   const [[y,z],[Y,Z]]=p.bounds, b=Y-y, height=Z-z;
   const dims=el('sizes').checked;
-  const scale=zoom*Math.min((w-(dims?124:58))/b,(h-(dims?152:74))/height);
+  const marks=centers(p);
+  const ys=marks.map(o=>p.c[0]+o.d[0]), zs=marks.map(o=>p.c[1]+o.d[1]);
+  const lo=Math.min(y,...ys),hi=Math.max(Y,...ys),bottom=Math.min(z,...zs),top=Math.max(Z,...zs);
+  const scale=zoom*Math.min((w-(dims?138:84))/(hi-lo),(h-(dims?156:100))/(top-bottom));
   if(scale<=0)return;
-  const x=w/2+dx+(dims?15:0), v=h/2+dy+(dims?7:0);
+  const x=w/2+dx+(dims?15:0)+(y+Y-lo-hi)*scale/2;
+  const v=h/2+dy+(dims?7:0)-(z+Z-bottom-top)*scale/2;
   const L=x-scale*b/2, R=x+scale*b/2, T=v-scale*height/2, B=v+scale*height/2;
   const cx=L+(p.c[0]-y)*scale, cy=B-(p.c[1]-z)*scale;
   const line=(a,b,c,d)=>'<path d="M'+a+' '+b+'L'+c+' '+d+'"/>';
@@ -425,7 +547,7 @@ function draw(){
   }
   svg+='</g>';
   if(dims){
-    const l=L-30,t=T-30;
+    const l=L-30-(y-lo)*scale,t=T-30-(top-Z)*scale;
     svg+='<g stroke="#657f90" color="#344c60">'+line(L,t-7,L,T-6)+line(R,t-7,R,T-6)+line(L-4,t,R+4,t)
       +line(l-7,T,L-6,T)+line(l-7,B,L-6,B)+line(l,T-4,l,B+4);
     for(const [a,b] of [[L,t],[R,t],[l,T],[l,B]]) svg+=line(a-4,b+4,a+4,b-4);
@@ -433,10 +555,9 @@ function draw(){
   }
   if(el('axes').checked){
     svg+='<g stroke="#b65527" color="#954118"><g stroke-dasharray="10 4 2 4">'+line(L-14,cy,R+16,cy)+line(cx,T-16,cx,B+14)+'</g>'
-      +'<circle cx="'+cx+'" cy="'+cy+'" r="4" fill="white" stroke-width="2"/>'
       +label(R+26,cy+4,'y')+label(cx+10,T-13,'z')+'</g>';
   }
-  drawing.innerHTML=svg;
+  drawing.innerHTML=svg+centerMarks(marks,cx,cy,scale);
 }
 function magnify(k,x=0,y=0){
   const next=Math.max(.4,Math.min(16,zoom*k));
@@ -462,9 +583,50 @@ el('fit').onclick=fit;
 el('minus').onclick=()=>magnify(.8);
 el('plus').onclick=()=>magnify(1.25);
 el('axes').onchange=draw;
+for(const id of ['markC','markS','markT'])el(id).onchange=draw;
 el('sizes').onchange=fit;
+const liveVersion=null;
+const saved=liveVersion && (()=>{try{return JSON.parse(sessionStorage.getItem('rcSections.view'))}catch{return null}})();
+if(saved){
+  current=entries.find(x=>x.g.label===saved.label && x.g.standard===saved.standard && x.row.name===saved.name)||current;
+  simplified=!!saved.simple;
+  if(['geometry','mechanics','all'].includes(saved.metrics))metrics.value=saved.metrics;
+}
 setFamily(current.index);
+if(saved){
+  if(saved.filter && [...standard.options].some(o=>o.value===saved.filter))standard.value=saved.filter;
+  setSubclasses();
+  if([...subclasses.options].some(o=>o.value===saved.series))subclasses.value=saved.series;
+  updatePlaceholder();
+  search.value=saved.search||'';
+}
+const previous=current;
 refresh();
+if(saved && items.includes(previous) && current!==previous)selectItem(previous,false);
+if(saved?.table && items.length)setView(true);
+const mode=el('sourceMode');
+if(liveVersion){
+  mode.textContent='Локальная база';
+  window.addEventListener('pagehide',()=>{
+    try{sessionStorage.setItem('rcSections.view',JSON.stringify({
+      label:current.g.label,standard:current.g.standard,name:current.row.name,
+      series:subclasses.value,filter:standard.value,search:search.value,
+      table:tabular,simple:simplified,metrics:metrics.value
+    }))}catch{}
+  });
+  async function poll(){
+    try{
+      const r=await fetch('/revision',{cache:'no-store'});
+      if(!r.ok)throw Error();
+      if(await r.text()!==liveVersion){location.reload();return}
+      mode.textContent='Локальная база';
+    }catch{mode.textContent='Нет связи с базой'}
+    setTimeout(poll,1800);
+  }
+  setTimeout(poll,1800);
+}else{
+  mode.title='Автономная копия. Для работы с файлами базы запустите viewer.cmd из репозитория.';
+}
 new ResizeObserver(draw).observe(drawing);
 </script>
 </html>

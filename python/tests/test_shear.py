@@ -58,4 +58,17 @@ def test_rejects_bad_parts():
         with pytest.raises(ValueError):
             rs.shear_parts([p.contour(),p.contour(center=(d,0))])
     with pytest.raises(ValueError):
-        p.shear(nu=0.5)
+        p.shear(nu=0.50001)
+
+
+def test_trefftz_center_and_rotation():
+    section = rs.profile("channel", "20П")
+    cached = section.precomputed(nu=0.3)
+    zero = section.precomputed(nu=0)
+    assert (cached.yt, cached.zt) == (zero.yt, zero.zt)
+    assert (cached.yt, cached.zt) == pytest.approx((zero.ys, zero.zs), abs=1e-5)
+    assert cached.yt < section.properties().y_min
+    turned = section.shear(nu=0.3, center=(30, -40), angle=90, elements=2400)
+    dy, dz = turned.torsion.trefftz_offset
+    assert (turned.yc + dy, turned.zc + dz) == pytest.approx(
+        (30 - cached.zt, -40 + cached.yt), abs=0.02)

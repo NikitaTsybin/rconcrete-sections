@@ -408,7 +408,7 @@ fn integrate(elements: &[Element], w: &[f64], mut visit: impl FnMut(f64, Point, 
     }
 }
 
-fn warping(elements: &[Element], w: &[f64]) -> Result<f64> {
+fn warping(elements: &[Element], w: &[f64], open: bool) -> Result<(Point, Option<f64>)> {
     // Проекция на дополнение к {1,y,z} задаёт нулевое среднее и главную секториальную координату.
     let mut a = 0.;
     let mut y0 = 0.;
@@ -438,11 +438,20 @@ fn warping(elements: &[Element], w: &[f64]) -> Result<f64> {
     }
     let u = (yw * zz - zw * yz) / det;
     let v = (zw * yy - yw * yz) / det;
+    // При переносе полюса в T функция депланации меняется на -zT*y + yT*z.
+    // Начало координат сетки может не совпадать с её центром тяжести.
+    let offset = [-v - y0, u - z0];
+    if !offset.iter().all(|x| x.is_finite()) {
+        return Err("Не определён полюс Треффца".into());
+    }
+    if !open {
+        return Ok((offset, None));
+    }
     let mut iw = 0.;
     integrate(elements, w, |d, [y, z], value| {
         iw += d * (value - w0 - u * (y - y0) - v * (z - z0)).powi(2);
     });
-    Ok(iw)
+    Ok((offset, Some(iw)))
 }
 
 pub(super) fn solve(
@@ -471,17 +480,14 @@ fn torsion(elements: &[Element], system: &System, area: f64, open: bool) -> Resu
             it += dot(v, v) * e.area / 3.;
         }
     }
-    let i_omega = if open {
-        Some(warping(elements, &w)?)
-    } else {
-        None
-    };
+    let (trefftz_offset, i_omega) = warping(elements, &w, open)?;
     if !it.is_finite() || it <= 0. || i_omega.is_some_and(|v| !v.is_finite()) {
         return Err("Некорректный результат кручения".into());
     }
     Ok(Solution {
         it,
         i_omega,
+        trefftz_offset,
         elements: elements.len(),
         iterations,
         residual,

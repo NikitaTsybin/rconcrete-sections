@@ -12,6 +12,8 @@ mod fem;
 pub struct Solution {
     pub it: f64,
     pub i_omega: Option<f64>,
+    /// Смещение полюса Треффца от центра тяжести сетки, мм, в осях расчёта.
+    pub trefftz_offset: Point,
     pub elements: usize,
     pub iterations: usize,
     pub residual: f64,
@@ -34,6 +36,7 @@ fn analytical(it: f64, method: &'static str) -> Result<Torsion> {
         result: Solution {
             it,
             i_omega: None,
+            trefftz_offset: [0.; 2],
             elements: 0,
             iterations: 0,
             residual: 0.,
@@ -193,6 +196,16 @@ impl Shape {
     pub fn shear(&self, form: Representation, target: usize, nu: f64) -> Result<Shear> {
         self.shear_at([0.; 2], 0., form, target, nu)
     }
+    /// Общая пара сеток, матрицы и депланация для всех значений ν.
+    pub fn shear_series(
+        &self,
+        form: Representation,
+        target: usize,
+        values: &[f64],
+    ) -> Result<Vec<Shear>> {
+        let outline = self.outline([0.; 2], 0., form)?;
+        calculate_series(&[outline], target, values, self.is_open_profile())
+    }
     pub fn shear_at(
         &self,
         center: Point,
@@ -218,14 +231,29 @@ pub fn shear_parts(parts: &[Outline], target: usize, nu: f64) -> Result<Shear> {
 }
 
 fn calculate_shear(parts: &[Outline], target: usize, nu: f64, open: bool) -> Result<Shear> {
+    Ok(calculate_series(parts, target, &[nu], open)?.remove(0))
+}
+
+fn calculate_series(
+    parts: &[Outline],
+    target: usize,
+    values: &[f64],
+    open: bool,
+) -> Result<Vec<Shear>> {
     if parts.is_empty() {
         return Err("Нет частей сечения".into());
     }
     if !(200..=20000).contains(&target) {
         return Err("Число КЭ должно быть от 200 до 20000".into());
     }
-    if !nu.is_finite() || nu <= -1. || nu >= 0.5 {
-        return Err("Коэффициент Пуассона должен быть в интервале (−1, 0.5)".into());
+    // В нормированной постановке сдвига ν входит через ν/(4(1+ν)).
+    // Значение 0.5 вычисляем как предел, без замены на 0.499...
+    if values.is_empty()
+        || values
+            .iter()
+            .any(|&nu| !nu.is_finite() || nu <= -1. || nu > 0.5)
+    {
+        return Err("Коэффициент Пуассона должен быть в интервале (−1, 0.5]".into());
     }
     let props = crate::properties(parts.iter().flat_map(|p| {
         std::iter::once((p.outer.as_slice(), false))
@@ -242,11 +270,22 @@ fn calculate_shear(parts: &[Outline], target: usize, nu: f64, open: bool) -> Res
             polygons.push(validate(&paths)?);
             rings.extend(paths);
         }
-        fem::combined(&rings, &polygons, props.area, props.centroid, n, nu, open)
+        fem::combined(
+            &rings,
+            &polygons,
+            props.area,
+            props.centroid,
+            n,
+            values,
+            open,
+        )
     };
-    Ok(Shear {
-        nu,
-        coarse: solve(target / 4, 5.)?,
-        result: solve(target, 2.5)?,
-    })
+    let coarse = solve(target / 4, 5.)?;
+    let fine = solve(target, 2.5)?;
+    Ok(values
+        .iter()
+        .zip(coarse)
+        .zip(fine)
+        .map(|((&nu, coarse), result)| Shear { nu, coarse, result })
+        .collect())
 }

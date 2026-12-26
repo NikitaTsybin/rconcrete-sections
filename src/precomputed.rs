@@ -1,15 +1,16 @@
 //! Результаты для локальных осей. Поиск не запускает решатель.
 use crate::{
     rolled::{Profile, Representation},
-    Point, Shape, TEMPLATES,
+    MechanicsKey, Point, Shape, CATALOG_NU,
 };
 use serde::Deserialize;
 use std::{collections::HashMap, sync::OnceLock};
 
-/// Снимок для однородного сечения при ν = 0. Длины в мм.
+/// Снимок для однородного сечения при заданном ν. Длины в мм.
 /// Порядок компонент пар — y, z. Податливость без множителя 1/G.
 #[derive(Clone, Copy, Debug, Deserialize, serde::Serialize)]
 pub struct Precomputed {
+    pub nu: f64,
     /// Свободное кручение, мм⁴.
     pub it: f64,
     /// Только для открытых профилей, мм⁶.
@@ -25,6 +26,9 @@ pub struct Precomputed {
     /// Центр сдвига от центра габарита, мм.
     #[serde(rename = "sc")]
     pub center: Point,
+    /// Полюс Треффца в той же системе, что и центр сдвига, мм.
+    #[serde(rename = "tc")]
+    pub trefftz_center: Point,
     #[serde(rename = "n")]
     pub elements: usize,
     /// Аналитический расчёт It.
@@ -36,126 +40,81 @@ pub struct Precomputed {
 }
 
 impl Precomputed {
+    /// Значение для вызова precomputed без указания ν.
     pub const NU: f64 = 0.;
-    pub const TARGET: usize = 2400;
-}
-
-type Key<'a> = (&'a str, &'a str, &'a str, bool);
-type Dimensions = [f64; 7];
-
-#[derive(Default)]
-struct Index {
-    rolled: HashMap<Key<'static>, (Dimensions, Precomputed)>,
-    examples: Vec<(Shape, bool, Precomputed)>,
+    pub const AVAILABLE_NU: [f64; 6] = CATALOG_NU;
+    pub const TARGET: usize = crate::CATALOG_ELEMENTS;
 }
 
 #[derive(Deserialize)]
-struct Sizes {
-    #[serde(alias = "d")]
-    h: f64,
-    b: Option<f64>,
-    s: Option<f64>,
-    t: f64,
-    #[serde(rename = "R", default)]
-    root: f64,
-    #[serde(default)]
-    r: f64,
-    #[serde(default)]
-    i_pct: f64,
+struct Sample {
+    k: Point,
+    #[serde(rename = "as")]
+    areas: Point,
+    c: [f64; 3],
+    sc: Point,
+    diff: [Option<f64>; 2],
 }
 
-impl Sizes {
-    fn dimensions(self) -> Dimensions {
-        [
-            self.h,
-            self.b.unwrap_or(self.h),
-            self.s.unwrap_or(self.t),
-            self.t,
-            self.root,
-            self.r,
-            self.i_pct,
-        ]
-    }
+#[derive(Deserialize)]
+struct Series {
+    it: f64,
+    iw: Option<f64>,
+    tc: Point,
+    n: usize,
+    analytic: bool,
+    diff: [Option<f64>; 2],
+    shear: std::collections::BTreeMap<String, Sample>,
 }
 
-fn index() -> &'static Index {
-    static DATA: OnceLock<Index> = OnceLock::new();
-    DATA.get_or_init(|| {
-        let mut index = Index::default();
+fn lookup(key: MechanicsKey, nu: f64) -> Option<Precomputed> {
+    // Небольшой допуск только на округление при операциях вроде 0.1+0.2.
+    let nu = CATALOG_NU
+        .into_iter()
+        .find(|&v| (v - nu).abs() <= 4. * f64::EPSILON)?;
+    static DATA: OnceLock<HashMap<MechanicsKey, Series>> = OnceLock::new();
+    let data = DATA.get_or_init(|| {
+        let mut map = HashMap::new();
         for line in include_str!("../data/mechanics.jsonl").lines() {
-            // The fifth key field is a JSON string containing the nominal dimensions.
-            type Record<'a> = (
-                (&'a str, &'a str, &'a str, &'a str, String),
-                serde_json::Value,
-            );
-            let ((family, standard, name, form, dims), raw): Record<'_> =
-                serde_json::from_str(line).expect("Повреждён снимок характеристик");
-            if raw.get("error").is_some() {
-                continue;
-            }
-            let value: Precomputed =
-                serde_json::from_value(raw).expect("Некорректная запись характеристик");
-            let simple = match form {
-                "simple" => true,
-                "original" => false,
-                _ => panic!("Неизвестная форма сечения"),
-            };
-            if standard.is_empty() {
-                let Some(t) = TEMPLATES
-                    .iter()
-                    .find(|t| t.source == family && t.label == name)
-                else {
-                    continue;
-                };
-                let dims = serde_json::from_str(&dims).expect("Некорректные размеры шаблона");
-                if let Ok(shape) = Shape::from_dimensions(t.key, dims) {
-                    index.examples.push((shape, simple, value));
-                }
-            } else {
-                let dims: Sizes =
-                    serde_json::from_str(&dims).expect("Некорректные размеры проката");
-                let key = (family, standard, name, simple);
-                assert!(
-                    index
-                        .rolled
-                        .insert(key, (dims.dimensions(), value))
-                        .is_none(),
-                    "Повтор профиля {name}"
-                );
-            }
+            let (key, value): (MechanicsKey, Series) =
+                serde_json::from_str(line).expect("Повреждён файл характеристик");
+            assert!(map.insert(key, value).is_none(), "Повтор варианта сечения");
         }
-        index
+        map
+    });
+    let row = data.get(&key)?;
+    let v = row.shear.get(&format!("{nu:.1}"))?;
+    Some(Precomputed {
+        nu,
+        it: row.it,
+        i_omega: row.iw,
+        kappa: v.k,
+        shear_areas: v.areas,
+        compliance: v.c,
+        center: v.sc,
+        trefftz_center: row.tc,
+        elements: row.n,
+        analytical_it: row.analytic,
+        changes: [row.diff[0], row.diff[1], v.diff[0], v.diff[1]],
     })
 }
 
 impl Profile {
-    /// Готовые характеристики только при совпадении серии, ГОСТа, обозначения и размеров.
     pub fn precomputed(&self, form: Representation) -> Option<Precomputed> {
-        let key = (
-            self.family.label(),
-            self.family.standard(),
-            self.name.as_str(),
-            form == Representation::Simplified,
-        );
-        let (dims, values) = index().rolled.get(&key)?;
-        (*dims
-            == [
-                self.h, self.b, self.s, self.t, self.root, self.toe, self.slope,
-            ])
-        .then_some(*values)
+        self.precomputed_at(form, Precomputed::NU)
+    }
+    /// Готовые характеристики для выбранной формы и ν. Без интерполяции и МКЭ.
+    pub fn precomputed_at(&self, form: Representation, nu: f64) -> Option<Precomputed> {
+        lookup(self.mechanics_key(form)?, nu)
     }
 }
+
 impl Shape {
-    /// Для шаблонов доступны только размеры примеров из просмотрщика.
     pub fn precomputed(&self, form: Representation) -> Option<Precomputed> {
-        if let Shape::Rolled(p) = self {
-            return p.precomputed(form);
-        }
-        let simple = form == Representation::Simplified;
-        index()
-            .examples
-            .iter()
-            .find(|(shape, s, _)| shape == self && *s == simple)
-            .map(|(_, _, v)| *v)
+        self.precomputed_at(form, Precomputed::NU)
+    }
+    /// Для шаблонов доступны только размеры примеров из просмотрщика.
+    pub fn precomputed_at(&self, form: Representation, nu: f64) -> Option<Precomputed> {
+        lookup(self.mechanics_key(form)?, nu)
     }
 }
