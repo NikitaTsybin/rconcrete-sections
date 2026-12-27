@@ -21,6 +21,11 @@ fn key(f: Family) -> &'static str {
         Family::Square => "square",
         Family::Rect => "box",
         Family::Round => "round",
+        Family::BentChannel => "channel_bent",
+        Family::BentUnequalChannel => "channel_bent_unequal",
+        Family::BentEqual => "angle_bent_equal",
+        Family::BentUnequal => "angle_bent_unequal",
+        Family::SheetPile => "sheet_pile",
     }
 }
 fn family(s: &str) -> PyResult<Family> {
@@ -258,7 +263,7 @@ impl Handle {
         let Shape::Rolled(p) = &self.shape else {
             return Err(PyValueError::new_err("Требуется профиль сортамента"));
         };
-        let dims = BTreeMap::from([
+        let mut dims = BTreeMap::from([
             ("h", p.h),
             ("b", p.b),
             ("s", p.s),
@@ -267,6 +272,9 @@ impl Handle {
             ("r", p.toe),
             ("i_pct", p.slope),
         ]);
+        for &key in p.family.extra_keys() {
+            dims.insert(key, p.extra[key]);
+        }
         Ok((p.name.clone(), p.catalog().map_or("", |c| c.standard), dims))
     }
     fn properties(&self, center: Pair, angle: f64, simple: bool) -> PyResult<Values> {

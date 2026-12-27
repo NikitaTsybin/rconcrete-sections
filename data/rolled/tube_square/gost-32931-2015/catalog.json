@@ -1,0 +1,14 @@
+{
+  "id": "gost-32931-2015-tube-square",
+  "family": "tube_square",
+  "standard_id": "gost-32931-2015",
+  "standard": "ГОСТ 32931-2015",
+  "title": "Квадратные трубы",
+  "revision": null,
+  "primary": false,
+  "units": "mm",
+  "table": "А.1",
+  "source": "https://meganorm.ru/Data2/1/4293757/4293757104.htm",
+  "source_table": "https://meganorm.ru/Data2/1/4293757/4293757104.htm",
+  "subclasses": []
+}

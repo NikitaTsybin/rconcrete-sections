@@ -1,0 +1,27 @@
+{
+  "id": "sto-aschm-20-93-ibeam",
+  "family": "ibeam",
+  "standard_id": "sto-aschm-20-93",
+  "standard": "СТО АСЧМ 20-93",
+  "title": "Двутавры с параллельными гранями полок",
+  "revision": null,
+  "primary": false,
+  "units": "mm",
+  "table": "1–3",
+  "source": "https://meganorm.ru/Data2/1/4294849/4294849529.htm",
+  "source_table": "https://meganorm.ru/Data2/1/4294849/4294849529.htm",
+  "subclasses": [
+    {
+      "code": "Б",
+      "label": "Нормальные"
+    },
+    {
+      "code": "Ш",
+      "label": "Широкополочные"
+    },
+    {
+      "code": "К",
+      "label": "Колонные"
+    }
+  ]
+}

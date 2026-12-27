@@ -80,6 +80,7 @@ fn main() {
     let mut reg = String::from("pub static CATALOGS: &[Catalog] = &[\n");
     let mut data = String::from("pub static DATASETS: &[Dataset] = &[\n");
     let mut ids = BTreeSet::new();
+    // Порядок семейств в API и просмотрщике.
     let families = [
         ("ibeam", "Beam"),
         ("channel", "Channel"),
@@ -88,6 +89,11 @@ fn main() {
         ("tube_square", "Square"),
         ("tube_rectangular", "Rect"),
         ("tube_round", "Round"),
+        ("channel_bent", "BentChannel"),
+        ("channel_bent_unequal", "BentUnequalChannel"),
+        ("angle_bent_equal", "BentEqual"),
+        ("angle_bent_unequal", "BentUnequal"),
+        ("sheet_pile", "SheetPile"),
     ];
     for dir in folders("rolled") {
         assert!(

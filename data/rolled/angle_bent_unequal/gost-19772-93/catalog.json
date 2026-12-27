@@ -1,0 +1,23 @@
+{
+  "id": "gost-19772-93-angle-bent-unequal",
+  "family": "angle_bent_unequal",
+  "standard_id": "gost-19772-93",
+  "standard": "ГОСТ 19772-93",
+  "title": "Уголки гнутые неравнополочные",
+  "revision": null,
+  "primary": true,
+  "units": "mm",
+  "table": "1, 2",
+  "source": "https://meganorm.ru/Data2/1/4294852/4294852656.htm",
+  "source_table": "https://meganorm.ru/Data2/1/4294852/4294852656.htm",
+  "subclasses": [
+    {
+      "code": "1",
+      "label": "Таблица 1 · до 460 МПа"
+    },
+    {
+      "code": "2",
+      "label": "Таблица 2 · свыше 460 МПа или низколегированная"
+    }
+  ]
+}

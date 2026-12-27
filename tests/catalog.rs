@@ -24,6 +24,11 @@ fn catalog_geometry_and_rectangular_decompositions() {
         (Family::Square, 155, 8),
         (Family::Rect, 422, 8),
         (Family::Round, 1293, 0),
+        (Family::BentChannel, 307, 5),
+        (Family::BentUnequalChannel, 116, 5),
+        (Family::BentEqual, 29, 3),
+        (Family::BentUnequal, 22, 3),
+        (Family::SheetPile, 1, 0),
     ];
     assert_eq!(expected.len(), Family::ALL.len());
     for (family, count, blocks) in expected {
@@ -46,6 +51,10 @@ fn catalog_geometry_and_rectangular_decompositions() {
             near(props.principal[1], rotated.principal[1]);
             let cells = p.rectangles();
             assert_eq!(cells.len(), blocks);
+            if family == Family::SheetPile {
+                assert!(p.outline([0.; 2], 0., Simplified).is_err());
+                continue;
+            }
             if family == Family::Round {
                 let r = h / 2.;
                 near(props.area, PI * (r * r - (r - p.t).powi(2)));
@@ -78,23 +87,34 @@ fn catalog_symmetry_in_local_axes() {
     for catalog in rconcrete_sections::rolled::CATALOGS {
         for p in catalog.profiles() {
             for form in [Original, Simplified] {
-                if form == Simplified && p.family == Family::Round {
+                if form == Simplified && matches!(p.family, Family::Round | Family::SheetPile) {
                     continue;
                 }
                 let g = p.outline([0.; 2], 0., form).unwrap().properties().unwrap();
                 let [y, z] = g.centroid;
                 let yz = g.inertia[2];
                 // У равнополочного уголка ось симметрии диагональная.
-                if matches!(p.family, Family::Equal | Family::Unequal) {
+                if matches!(
+                    p.family,
+                    Family::Equal
+                        | Family::Unequal
+                        | Family::BentEqual
+                        | Family::BentUnequal
+                        | Family::BentUnequalChannel
+                ) {
                     assert_ne!(yz, 0., "{} {form:?}", p.name);
-                    if p.family == Family::Equal {
+                    if matches!(p.family, Family::Equal | Family::BentEqual) {
                         near(g.inertia[0], g.inertia[1]);
                     }
                     continue;
                 }
                 assert_eq!(yz, 0., "{} {form:?}", p.name);
+                if p.family == Family::SheetPile {
+                    assert!(y.abs() < 1e-10);
+                    continue;
+                }
                 assert!(z.abs() < 1e-10, "{} {form:?} zc={z}", p.name);
-                if p.family != Family::Channel {
+                if !matches!(p.family, Family::Channel | Family::BentChannel) {
                     assert!(y.abs() < 1e-10, "{} {form:?} yc={y}", p.name);
                 }
             }
@@ -165,6 +185,10 @@ fn profiles_by_subclass() {
                 ("У", 17),
             ],
             Family::Channel => &[("У", 18), ("П", 18), ("Э", 16), ("Л", 9), ("С", 17)],
+            Family::BentChannel => &[("1", 173), ("2", 134)],
+            Family::BentUnequalChannel => &[("1", 58), ("2", 58)],
+            Family::BentEqual => &[("1", 19), ("2", 10)],
+            Family::BentUnequal => &[("1", 13), ("2", 9)],
             _ => &[],
         };
         assert_eq!(counts, expected);
@@ -221,4 +245,45 @@ fn standards_are_scoped_by_family() {
             .iter()
             .all(|s| s.catalog_id == catalog.id));
     }
+}
+
+#[test]
+fn larssen_nominal_geometry() {
+    let p = Family::SheetPile.find("Л5-УМ").unwrap();
+    let contour = p.outline([0.; 2], 0., Original).unwrap();
+    let g = contour.properties().unwrap();
+    let depth = p.h / 2. - g.centroid[1];
+    assert!((g.area - 14510.).abs() < 29.);
+    assert!((depth - 75.8).abs() < 0.1);
+    assert_eq!(contour.outer.len(), 32);
+}
+
+#[test]
+fn secondary_catalogues_and_bend_radii() {
+    for (f, standard, expected) in [
+        (Family::Beam, "gost-26020-83", 91),
+        (Family::Beam, "sto-aschm-20-93", 76),
+        (Family::Square, "gost-32931-2015", 415),
+        (Family::Rect, "gost-32931-2015", 882),
+        (Family::Round, "gost-32931-2015", 353),
+        (Family::Round, "gost-8732-78", 1793),
+    ] {
+        let c = f.by_standard(standard).unwrap();
+        assert_eq!(c.profiles().len(), expected);
+        assert!(!c.primary);
+    }
+    let ch = Family::BentUnequalChannel.find("43×106×32×3 · Т2").unwrap();
+    let g = ch
+        .outline([0.; 2], 0., Original)
+        .unwrap()
+        .properties()
+        .unwrap();
+    let t = ch.t;
+    let a = t * (ch.h + ch.b + ch.extra["b1"] - 2. * t - (4. - PI) * (ch.root + t / 2.));
+    near(g.area, a);
+    let mut edited = ch.clone();
+    edited.extra.insert("b1".into(), 33.);
+    assert_ne!(ch.mechanics_key(Original), edited.mechanics_key(Original));
+    edited.extra.clear();
+    assert!(edited.outline([0.; 2], 0., Original).is_err());
 }

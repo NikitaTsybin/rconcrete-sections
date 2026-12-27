@@ -305,7 +305,8 @@ function selectItem(item,fromTable){
   show();
 }
 
-const dimKeys=['h','b','d','s','t','R','r','i_pct'];
+const extraDimensions={b1:'b₁',crown:'Верх',base:'База',pitch:'Шаг',lock_width:'b замка',lock_height:'h замка',nose:'Выступ',offset:'Отступ',r1:'R₁',r2:'R₂',r3:'R₃',r4:'R₄',r5:'R₅',r6:'R₆'};
+const dimKeys=['h','b','b1','d','s','t','R','r','i_pct',...Object.keys(extraDimensions).filter(k=>k!=='b1')];
 const units=el('units');
 const powers={'мм':1,'мм²':2,'мм³':3,'мм⁴':4,'мм⁶':6,'мм⁻²':-2};
 function convert(values){
@@ -434,7 +435,7 @@ function rebuildTable(){
   for(const key of metrics.value==='mechanics'?[]:dimKeys){
     if(items.some(x=>key in x.row.dims)){
       const slope=key==='i_pct';
-      columns.push([slope?'i':key,slope?'%':'мм',x=>fmt(x.row.dims[key])]);
+      columns.push([slope?'i':(extraDimensions[key]||key),slope?'%':'мм',x=>fmt(x.row.dims[key])]);
     }
   }
   const header=el('columns');
@@ -488,10 +489,10 @@ function show(){
   el('parts').textContent=p.parts?'Прямоугольников · '+p.parts.length:'';
   el('dimtitle').textContent=p.parts?'Исходные размеры, мм':'Размеры, мм';
   el('dimensions').innerHTML=dimKeys.filter(k=>k in row.dims)
-    .map(k=>'<div><i>'+(k==='i_pct'?'i, %':k)+'</i><b>'+fmt(row.dims[k])+'</b></div>').join('');
+    .map(k=>'<div><i>'+(k==='i_pct'?'i, %':extraDimensions[k]||k)+'</i><b>'+fmt(row.dims[k])+'</b></div>').join('');
   showValues(p);
   detailCard(p);
-  el('note').textContent=p.parts?'Расчёт по прямоугольникам без радиусов и уклонов.':'Характеристики вычислены по контуру библиотекой RConcrete Sections.';
+  el('note').textContent=g.family==='SheetPile'?'Одиночный шпунт с замками. Радиус R₄ принят 20 мм в пределах 10–24 мм по чертежу ЕВРАЗ.':p.parts?'Расчёт по прямоугольникам без радиусов и уклонов.':'Характеристики вычислены по контуру библиотекой RConcrete Sections.';
   fit();
 }
 let zoom=1, dx=0, dy=0, drag=null;

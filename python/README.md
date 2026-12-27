@@ -13,6 +13,20 @@ python -m jupyterlab examples/sections.ipynb
 
 Для установки без блокнота достаточно `python -m pip install .`. При изменении Rust-кода расширение нужно собрать заново. Исходники примера находятся в [sections.ipynb](../examples/sections.ipynb).
 
+## Выбор редакции и формы
+
+```python
+import rconcrete_sections as rs
+
+beam = rs.profile("ibeam", "30Б1", standard="gost-26020-83")
+channels = rs.catalog("channel_bent", subclass="2")
+channel = rs.profile("channel_bent_unequal", "43×106×32×3 · Т2")
+pile = rs.profile("sheet_pile", "Л5-УМ")
+print(channel.dimensions["b1"], pile.dimensions["pitch"], pile.properties().A)
+```
+
+Вызов без `standard` выбирает основной сортамент семейства. Все варианты перечислены в `rs.catalogs()`. Гнутые уголки доступны как `angle_bent_equal` и `angle_bent_unequal`. Все 18 сортаментов содержат готовые результаты. Для недоступной формы или изменённых размеров `precomputed()` возвращает `None`.
+
 ## Готовые значения из просмотрщика
 
 ```python

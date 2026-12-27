@@ -145,9 +145,31 @@ def test_standard_selection():
     assert rs.profile("ibeam", "30Б1", standard=info.standard).precomputed() == beam.precomputed()
     assert len(rs.catalog("ibeam", standard=info.standard_id, subclass="Ш")) == 74
     assert rs.subclasses("ibeam", standard=info.standard_id) == rs.subclasses("ibeam")
-    assert rs.catalogs("round")[0].revision == 3
+    assert next(c for c in rs.catalogs("round") if c.primary).revision == 3
     assert rs.standard("rectangle", b=20, h=10).catalog_id is None
     with pytest.raises(ValueError):
         rs.profile("channel", "20П", standard=info.standard_id)
     with pytest.raises(ValueError):
         rs.catalog("ibeam", standard=info.standard, catalog_id=info.id)
+
+
+def test_new_catalogues():
+    assert len(rs.catalog("round", standard="gost-8732-78")) == 1793
+    assert len(rs.catalog("ibeam", standard="gost-26020-83")) == 91
+    assert len(rs.catalog("ibeam", standard="sto-aschm-20-93")) == 76
+    beam = rs.profile("ibeam", "30Б1", standard="gost-26020-83")
+    for info in rs.catalogs():
+        first = rs.catalog(info.family, catalog_id=info.id)[0]
+        for nu in rs.CATALOG_NU:
+            assert first.precomputed(nu=nu).It > 0
+    assert beam.precomputed().Iomega > 0
+    assert beam.precomputed(simplified=True).It > 0
+    assert beam.precomputed().It != rs.profile("ibeam", "30Б1").precomputed().It
+    short = rs.profile("channel_bent_unequal", "43×106×32×3 · Т2")
+    assert short.dimensions["b1"] == 32
+    assert len(short.rectangles()) == 5
+    pile = rs.profile("sheet_pile", "Л5-УМ")
+    assert pile.precomputed().Iomega > 0
+    assert pile.precomputed(simplified=True) is None
+    assert pile.dimensions["pitch"] == 506
+    assert pile.properties().A == pytest.approx(14510, rel=0.002)

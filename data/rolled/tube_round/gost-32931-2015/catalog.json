@@ -1,0 +1,14 @@
+{
+  "id": "gost-32931-2015-tube-round",
+  "family": "tube_round",
+  "standard_id": "gost-32931-2015",
+  "standard": "ГОСТ 32931-2015",
+  "title": "Круглые трубы",
+  "revision": null,
+  "primary": false,
+  "units": "mm",
+  "table": "В.1",
+  "source": "https://meganorm.ru/Data2/1/4293757/4293757104.htm",
+  "source_table": "https://meganorm.ru/Data2/1/4293757/4293757104.htm",
+  "subclasses": []
+}

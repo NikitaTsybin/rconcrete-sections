@@ -1,0 +1,18 @@
+{
+  "algorithm": "rconcrete-sections/p2-trefftz-v1",
+  "arc_step_deg": 2.5,
+  "calculated_at": 1798380615,
+  "coarse_arc_step_deg": 5,
+  "coarse_target": 1250,
+  "dataset": "gost-32931-2015-tube-rectangular",
+  "elements_target": 5000,
+  "nu": [
+    0.0,
+    0.1,
+    0.2,
+    0.3,
+    0.4,
+    0.5
+  ],
+  "variants": 1764
+}

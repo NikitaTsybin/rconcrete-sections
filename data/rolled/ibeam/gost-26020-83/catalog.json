@@ -1,0 +1,35 @@
+{
+  "id": "gost-26020-83-ibeam",
+  "family": "ibeam",
+  "standard_id": "gost-26020-83",
+  "standard": "ГОСТ 26020-83",
+  "title": "Двутавры с параллельными гранями полок",
+  "revision": null,
+  "primary": false,
+  "units": "mm",
+  "table": "1",
+  "source": "https://meganorm.ru/Data2/1/4294852/4294852643.htm",
+  "source_table": "https://meganorm.ru/Data2/1/4294852/4294852643.htm",
+  "subclasses": [
+    {
+      "code": "Б",
+      "label": "Нормальные"
+    },
+    {
+      "code": "Ш",
+      "label": "Широкополочные"
+    },
+    {
+      "code": "К",
+      "label": "Колонные"
+    },
+    {
+      "code": "ДБ",
+      "label": "Дополнительные балочные"
+    },
+    {
+      "code": "ДШ",
+      "label": "Дополнительные широкополочные"
+    }
+  ]
+}

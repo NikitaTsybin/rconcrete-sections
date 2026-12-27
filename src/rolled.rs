@@ -11,6 +11,11 @@ pub enum Family {
     Square,
     Rect,
     Round,
+    BentChannel,
+    BentUnequalChannel,
+    BentEqual,
+    BentUnequal,
+    SheetPile,
 }
 use Family::*;
 
@@ -56,7 +61,43 @@ impl Profile {
 }
 
 impl Family {
-    pub const ALL: [Self; 7] = [Beam, Channel, Equal, Unequal, Square, Rect, Round];
+    pub const ALL: [Self; 12] = [
+        Beam,
+        Channel,
+        Equal,
+        Unequal,
+        Square,
+        Rect,
+        Round,
+        BentChannel,
+        BentUnequalChannel,
+        BentEqual,
+        BentUnequal,
+        SheetPile,
+    ];
+
+    /// Дополнительные столбцы геометрии, после series_id при наличии серий.
+    pub fn extra_keys(self) -> &'static [&'static str] {
+        match self {
+            BentUnequalChannel => &["b1"],
+            SheetPile => &[
+                "crown",
+                "base",
+                "pitch",
+                "lock_width",
+                "lock_height",
+                "nose",
+                "offset",
+                "r1",
+                "r2",
+                "r3",
+                "r4",
+                "r5",
+                "r6",
+            ],
+            _ => &[],
+        }
+    }
 
     /// Для сортаментов без деления на серии список пуст.
     pub fn subclasses(self) -> &'static [Subclass] {
@@ -72,6 +113,11 @@ impl Family {
             Square => "Труба квадратная",
             Rect => "Труба прямоугольная",
             Round => "Труба круглая",
+            BentChannel => "Швеллер гнутый равнополочный",
+            BentUnequalChannel => "Швеллер гнутый неравнополочный",
+            BentEqual => "Уголок гнутый равнополочный",
+            BentUnequal => "Уголок гнутый неравнополочный",
+            SheetPile => "Шпунт Ларсена",
         }
     }
     pub fn parse(self, tsv: &str) -> Result<Vec<Profile>> {
@@ -80,12 +126,17 @@ impl Family {
     fn parse_catalog(self, tsv: &str, catalog: &Catalog) -> Result<Vec<Profile>> {
         let mut lines = tsv.trim_start_matches('\u{feff}').lines();
         let has_series = !catalog.subclasses.is_empty();
-        let header = if has_series {
+        let mut header = if has_series {
             "name\th\tb\ts\tt\tR\tr\ti_pct\tseries_id"
         } else {
             "name\th\tb\ts\tt\tR\tr\ti_pct"
-        };
-        if lines.next() != Some(header) {
+        }
+        .to_owned();
+        for &key in self.extra_keys() {
+            header.push('\t');
+            header.push_str(key);
+        }
+        if lines.next() != Some(header.as_str()) {
             return Err(format!("{} · неверная шапка TSV", self.label()));
         }
         let mut names = std::collections::HashSet::new();
@@ -119,13 +170,21 @@ impl Family {
             } else {
                 None
             };
+            let mut extra = std::collections::BTreeMap::new();
+            for &key in self.extra_keys() {
+                let v = cells
+                    .next()
+                    .and_then(|c| c.parse::<f64>().ok())
+                    .ok_or_else(|| err(&format!("Проверьте размер {key}")))?;
+                extra.insert(key.to_string(), v);
+            }
             if cells.next().is_some()
                 || h <= 0.
                 || b <= 0.
                 || s <= 0.
                 || t <= 0.
-                || (matches!(self, Round | Square | Equal) && h != b)
-                || (!matches!(self, Beam | Channel) && s != t)
+                || (matches!(self, Round | Square | Equal | BentEqual) && h != b)
+                || (!matches!(self, Beam | Channel | SheetPile) && s != t)
                 || (matches!(self, Rect | Square) && (root - t - toe).abs() > 1e-8)
             {
                 return Err(err("Проверьте столбцы и габариты"));
@@ -142,6 +201,7 @@ impl Family {
             }
             let profile = Profile {
                 family: self,
+                extra,
                 catalog_id: Some(catalog.id.to_owned()),
                 series_id,
                 name: name.to_owned(),
@@ -193,6 +253,8 @@ pub struct Profile {
     pub root: f64,
     pub toe: f64,
     pub slope: f64,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub extra: std::collections::BTreeMap<String, f64>,
 }
 
 // Скругление на касательных к двум смежным рёбрам, включая входящие углы.
@@ -253,7 +315,7 @@ pub(crate) fn rounded(vertices: &[(f64, f64, f64)]) -> Result<Vec<Curve>> {
 impl Profile {
     pub fn size(&self) -> Point {
         [
-            if matches!(self.family, Round | Square | Equal) {
+            if matches!(self.family, Round | Square | Equal | BentEqual) {
                 self.h
             } else {
                 self.b
@@ -263,10 +325,10 @@ impl Profile {
     }
 
     /// Локальные границы прямоугольников упрощённого сечения, сверху вниз.
-    /// У круглой трубы такой формы нет, список пуст.
+    /// У круглой трубы и шпунта такой формы нет, список пуст.
     pub fn rectangles(&self) -> Vec<[Point; 2]> {
         let p = self;
-        if self.family == Round {
+        if matches!(self.family, Round | SheetPile) {
             return Vec::new();
         }
         let [b, h] = p.size();
@@ -284,13 +346,18 @@ impl Profile {
                 band(t - y, y - t, &[-m, m]);
                 band(-y, t - y, &[-x, -m, m, x]);
             }
-            Channel => {
+            Channel | BentChannel | BentUnequalChannel => {
                 let m = p.s - x;
-                band(y - t, y, &[-x, m, x]);
+                let top = if p.family == BentUnequalChannel {
+                    p.extra.get("b1").copied().unwrap_or(b)
+                } else {
+                    b
+                };
+                band(y - t, y, &[-x, m, top - x]);
                 band(t - y, y - t, &[-x, m]);
                 band(-y, t - y, &[-x, m, x]);
             }
-            Equal | Unequal => {
+            Equal | Unequal | BentEqual | BentUnequal => {
                 band(t - y, y, &[-x, t - x]);
                 band(-y, t - y, &[-x, t - x, x]);
             }
@@ -300,7 +367,7 @@ impl Profile {
                 band(t - y, y - t, &[x - t, x]);
                 band(-y, t - y, &[-x, t - x, x - t, x]);
             }
-            Round => {}
+            Round | SheetPile => {}
         }
         blocks
     }
@@ -312,8 +379,8 @@ impl Profile {
         representation: Representation,
     ) -> Result<Outline> {
         let simple = representation == Representation::Simplified;
-        if simple && self.family == Round {
-            return Err("У круглой трубы есть только исходная форма".into());
+        if simple && matches!(self.family, Round | SheetPile) {
+            return Err("Для этого профиля есть только исходная форма".into());
         }
         if !angle.is_finite()
             || !center.iter().all(|v| v.is_finite())
@@ -334,6 +401,17 @@ impl Profile {
         let invalid = || "Проверьте размеры и толщины профиля".to_owned();
         if ![b, h, t].iter().all(|v| v.is_finite() && *v > 0.) || r < 0. || q < 0. {
             return Err(invalid());
+        }
+        let keys = self.family.extra_keys();
+        if self.extra.len() != keys.len()
+            || keys.iter().any(|&key| {
+                !self
+                    .extra
+                    .get(key)
+                    .is_some_and(|v| v.is_finite() && *v > 0.)
+            })
+        {
+            return Err("Проверьте дополнительные размеры профиля".into());
         }
         if self.slope < 0. || !self.slope.is_finite() {
             return Err("Проверьте уклон полок".into());
@@ -379,13 +457,21 @@ impl Profile {
                     );
                 }
             }
-            Equal | Unequal => {
+            Equal | Unequal | BentEqual | BentUnequal => {
                 if t >= b.min(h) {
                     return Err(invalid());
                 }
                 push(
                     rounded(&[
-                        (-x, -y, 0.),
+                        (
+                            -x,
+                            -y,
+                            if !simple && matches!(self.family, BentEqual | BentUnequal) {
+                                r + t
+                            } else {
+                                0.
+                            },
+                        ),
                         (x, -y, 0.),
                         (x, -y + t, q),
                         (-x + t, -y + t, r),
@@ -394,6 +480,61 @@ impl Profile {
                     ])?,
                     false,
                 );
+            }
+            BentChannel | BentUnequalChannel => {
+                let b1 = self.extra.get("b1").copied().unwrap_or(b);
+                if b1 > b || b1 <= t || t >= y || (self.family == BentUnequalChannel && b1 == b) {
+                    return Err(invalid());
+                }
+                let ro = if simple { 0. } else { r + t };
+                push(
+                    rounded(&[
+                        (-x, -y, ro),
+                        (x, -y, 0.),
+                        (x, -y + t, 0.),
+                        (-x + t, -y + t, r),
+                        (-x + t, y - t, r),
+                        (-x + b1, y - t, 0.),
+                        (-x + b1, y, 0.),
+                        (-x, y, ro),
+                    ])?,
+                    false,
+                );
+            }
+            SheetPile => {
+                let d = &self.extra;
+                let crown = d["crown"] / 2.;
+                let base = d["base"] / 2.;
+                let delta = base - crown;
+                if !(s > 0.
+                    && s < h
+                    && t < h
+                    && delta > 0.
+                    && base < x
+                    && s < d["lock_height"]
+                    && d["lock_height"] < h - t)
+                {
+                    return Err(invalid());
+                }
+                // Наклон из условия постоянной толщины стенки по нормали.
+                let k = (h * delta + s * (h * h + delta * delta - s * s).sqrt()) / (h * h - s * s);
+                // Вершины до скругления, от верха полки по наружной грани к замку.
+                let right = [
+                    (crown, h, r),
+                    (crown + k * (h - s), s, d["r1"]),
+                    (x - d["offset"], s, d["r2"]),
+                    (x - d["nose"], d["lock_height"], d["r3"]),
+                    (x, d["lock_height"], d["r4"]),
+                    (x, 0., d["r5"]),
+                    (x - d["lock_width"], 0., d["r6"]),
+                    (base - k * (h - t), h - t, q),
+                ];
+                let vertices: Vec<_> = right
+                    .iter()
+                    .map(|&(u, v, a)| (-u, v - y, a))
+                    .chain(right.iter().rev().map(|&(u, v, a)| (u, v - y, a)))
+                    .collect();
+                push(rounded(&vertices)?, false);
             }
             Beam | Channel => {
                 if !(0. < s && s < b && t < y) {

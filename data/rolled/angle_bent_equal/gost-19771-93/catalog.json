@@ -1,0 +1,23 @@
+{
+  "id": "gost-19771-93-angle-bent-equal",
+  "family": "angle_bent_equal",
+  "standard_id": "gost-19771-93",
+  "standard": "ГОСТ 19771-93",
+  "title": "Уголки гнутые равнополочные",
+  "revision": null,
+  "primary": true,
+  "units": "mm",
+  "table": "1, 2",
+  "source": "https://meganorm.ru/Data2/1/4294852/4294852657.htm",
+  "source_table": "https://meganorm.ru/Data2/1/4294852/4294852657.htm",
+  "subclasses": [
+    {
+      "code": "1",
+      "label": "Таблица 1 · до 460 МПа"
+    },
+    {
+      "code": "2",
+      "label": "Таблица 2 · свыше 460 МПа"
+    }
+  ]
+}

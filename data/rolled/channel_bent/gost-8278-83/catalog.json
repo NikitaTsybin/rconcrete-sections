@@ -1,0 +1,23 @@
+{
+  "id": "gost-8278-83-channel-bent",
+  "family": "channel_bent",
+  "standard_id": "gost-8278-83",
+  "standard": "ГОСТ 8278-83",
+  "title": "Швеллеры гнутые равнополочные",
+  "revision": null,
+  "primary": true,
+  "units": "mm",
+  "table": "1, 2",
+  "source": "https://meganorm.ru/Data2/1/4294852/4294852736.htm",
+  "source_table": "https://meganorm.ru/Data2/1/4294852/4294852736.htm",
+  "subclasses": [
+    {
+      "code": "1",
+      "label": "Кипящая и полуспокойная"
+    },
+    {
+      "code": "2",
+      "label": "Спокойная и низколегированная"
+    }
+  ]
+}

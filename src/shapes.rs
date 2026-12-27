@@ -163,6 +163,7 @@ impl Parametric {
         };
         Some(Profile {
             catalog_id: None,
+            extra: Default::default(),
             series_id: None,
             family,
             name: String::new(),
@@ -241,10 +242,7 @@ impl Shape {
     pub fn is_open_profile(&self) -> bool {
         match self {
             Self::Standard(_) => false,
-            Self::Rolled(p) => matches!(
-                p.family,
-                Family::Beam | Family::Channel | Family::Equal | Family::Unequal
-            ),
+            Self::Rolled(p) => !matches!(p.family, Family::Square | Family::Rect | Family::Round),
             Self::Parametric(p) => !matches!(p, Parametric::Box { .. }),
         }
     }
@@ -257,7 +255,9 @@ impl Shape {
                 Ok(vec![[[-b / 2., -h / 2.], [b / 2., h / 2.]]])
             }
             Self::Standard(_) => Ok(Vec::new()),
-            Self::Rolled(p) if p.family == Family::Round => Ok(Vec::new()),
+            Self::Rolled(p) if matches!(p.family, Family::Round | Family::SheetPile) => {
+                Ok(Vec::new())
+            }
             Self::Rolled(p) => {
                 p.outline([0.; 2], 0., form)?;
                 Ok(p.rectangles())

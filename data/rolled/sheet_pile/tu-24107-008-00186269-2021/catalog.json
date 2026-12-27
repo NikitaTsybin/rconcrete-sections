@@ -1,0 +1,14 @@
+{
+  "id": "tu-24107-008-00186269-2021-sheet-pile",
+  "family": "sheet_pile",
+  "standard_id": "tu-24107-008-00186269-2021",
+  "standard": "ТУ 24107-008-00186269-2021",
+  "title": "Шпунт Ларсена Л5-УМ · ЕВРАЗ",
+  "revision": null,
+  "primary": true,
+  "units": "mm",
+  "table": "Чертежи профиля и замка",
+  "source": "https://shpunt.evraz.com/technical_characteristics_of_larsen_sheet_pile_l5_um/",
+  "source_table": "https://shpunt.evraz.com/technical_characteristics_of_larsen_sheet_pile_l5_um/",
+  "subclasses": []
+}

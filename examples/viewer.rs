@@ -61,8 +61,13 @@ fn centered_coordinates(shape: &Shape) -> [bool; 2] {
     match shape {
         Shape::Rolled(profile) => match profile.family {
             Family::Beam | Family::Square | Family::Rect | Family::Round => [true, true],
-            Family::Channel => [false, true],
-            Family::Equal | Family::Unequal => [false, false],
+            Family::Channel | Family::BentChannel => [false, true],
+            Family::SheetPile => [true, false],
+            Family::Equal
+            | Family::Unequal
+            | Family::BentEqual
+            | Family::BentUnequal
+            | Family::BentUnequalChannel => [false, false],
         },
         Shape::Standard(S::Triangle { .. }) | Shape::Parametric(P::Tee { .. }) => [true, false],
         Shape::Standard(
@@ -112,7 +117,9 @@ mod mechanics;
 
 fn catalogue(jobs: &mut Vec<mechanics::Job>) -> Result<Vec<Value>, String> {
     let mut groups = Vec::new();
-    for catalog in CATALOGS {
+    let mut catalogs = CATALOGS.iter().collect::<Vec<_>>();
+    catalogs.sort_by_key(|c| !c.primary);
+    for catalog in catalogs {
         let f = catalog.family;
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("data")
@@ -124,13 +131,17 @@ fn catalogue(jobs: &mut Vec<mechanics::Job>) -> Result<Vec<Value>, String> {
             .map_err(|e| format!("{} · {e}", catalog.file))?;
         let mut rows = Vec::new();
         for p in &profiles {
-            let dims = match f {
+            let mut dims = match f {
                 Family::Round => json!({"d":p.h,"t":p.t}),
+                Family::SheetPile => json!({"h":p.h,"b":p.b,"s":p.s,"t":p.t,"R":p.root,"r":p.toe}),
                 Family::Beam | Family::Channel => {
                     json!({"h":p.h,"b":p.b,"s":p.s,"t":p.t,"R":p.root,"r":p.toe,"i_pct":p.slope})
                 }
                 _ => json!({"h":p.h,"b":p.b,"t":p.t,"R":p.root,"r":p.toe}),
             };
+            for (key, v) in &p.extra {
+                dims[key.as_str()] = json!(v);
+            }
             let mut row = entry(jobs, &p.name, dims, Shape::Rolled(p.clone()))
                 .map_err(|e| format!("{} {}: {e}", f.label(), p.name))?;
             if let Some(class) = p.subclass() {
@@ -199,6 +210,7 @@ mod tests {
         let mut groups = catalogue(&mut jobs).unwrap();
         mechanics::attach(&mut groups, &jobs).unwrap();
         let mut checked = 0;
+        let mut uncached = 0;
         for g in groups {
             for row in g["rows"].as_array().unwrap() {
                 for form in ["original", "simple"] {
@@ -206,6 +218,21 @@ mod tests {
                         continue;
                     }
                     let m = &row[form]["mech"];
+                    if m.is_null() {
+                        let id = g["catalog_id"]
+                            .as_str()
+                            .expect("У шаблонов должны быть готовые значения");
+                        let catalog = CATALOGS.iter().find(|c| c.id == id).unwrap();
+                        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                            .join("data")
+                            .join(catalog.file);
+                        assert!(
+                            !dir.with_file_name("calculated.jsonl").exists(),
+                            "Пропущен результат {id}"
+                        );
+                        uncached += 1;
+                        continue;
+                    }
                     let name = row["name"].as_str().unwrap();
                     assert!(m["it"].as_f64().unwrap_or_default() > 0., "{name} {form}");
                     for j in 0..2 {
@@ -236,6 +263,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(checked, jobs.len());
+        assert_eq!(checked + uncached, jobs.len());
+        assert!(checked >= 9657);
     }
 }

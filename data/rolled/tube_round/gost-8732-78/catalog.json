@@ -1,0 +1,27 @@
+{
+  "id": "gost-8732-78-tube-round",
+  "family": "tube_round",
+  "standard_id": "gost-8732-78",
+  "standard": "ГОСТ 8732-78",
+  "title": "Трубы бесшовные горячедеформированные",
+  "revision": null,
+  "primary": false,
+  "units": "mm",
+  "table": "1",
+  "source": "https://meganorm.ru/Data2/1/4294848/4294848699.htm",
+  "source_table": "https://meganorm.ru/Data2/1/4294848/4294848699.htm",
+  "subclasses": [
+    {
+      "code": "other",
+      "label": "Без скобок и звёздочек"
+    },
+    {
+      "code": "brackets",
+      "label": "В скобках · не для нового оборудования"
+    },
+    {
+      "code": "star",
+      "label": "Со звёздочкой · см. примечание 4"
+    }
+  ]
+}

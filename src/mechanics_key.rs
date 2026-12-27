@@ -44,13 +44,15 @@ impl MechanicsKey {
 
 impl Profile {
     pub fn mechanics_key(&self, form: Representation) -> Option<MechanicsKey> {
+        let mut dims = vec![
+            self.h, self.b, self.s, self.t, self.root, self.toe, self.slope,
+        ];
+        dims.extend(self.extra.values().copied());
         Some(MechanicsKey::new(
             self.catalog()?.id,
             &self.name,
             form,
-            &[
-                self.h, self.b, self.s, self.t, self.root, self.toe, self.slope,
-            ],
+            &dims,
         ))
     }
 }
