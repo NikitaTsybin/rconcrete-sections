@@ -1,6 +1,6 @@
 # Проверка дополнительных сортаментов
 
-[Сводка и результаты](standards.md) · [Независимый расчёт](additional_mechanics.csv)
+[Реестр ГОСТов](gost_register.html) · [Разбор и воспроизведение](gost_register.md) · [Сводка и результаты](standards.md) · [Независимый расчёт](additional_mechanics.csv)
 
 Из корня проекта после сборки текущей библиотеки и обновления `viewer.html` выполните в окружении Python с установленными `sectionproperties==3.7.3`, `beautifulsoup4` и `lxml`
 
