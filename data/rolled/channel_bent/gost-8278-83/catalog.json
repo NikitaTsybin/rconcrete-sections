@@ -2,6 +2,7 @@
   "id": "gost-8278-83-channel-bent",
   "family": "channel_bent",
   "form": "bent_channel",
+  "template": "../geometry.rcs",
   "standard_id": "gost-8278-83",
   "standard": "ГОСТ 8278-83",
   "title": "Швеллеры гнутые равнополочные",

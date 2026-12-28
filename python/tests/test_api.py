@@ -173,3 +173,12 @@ def test_new_catalogues():
     assert pile.precomputed(simplified=True) is None
     assert pile.dimensions["pitch"] == 506
     assert pile.properties().A == pytest.approx(14510, rel=0.002)
+
+
+def test_pile_template_and_mechanics():
+    for name, area in [("Л4", 9447.643543), ("Л5", 12757.242173)]:
+        p = rs.profile("sheet_pile", name, standard="tu-u-27-1-26524137-1375-2008")
+        assert p.calculation_status == "current"
+        assert p.properties().A == pytest.approx(area, abs=1e-4)
+        assert p.dimensions["heel"] > 0
+        assert p.precomputed(nu=0.3).It > 0

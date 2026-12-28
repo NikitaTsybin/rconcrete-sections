@@ -2,6 +2,7 @@
   "id": "gost-8510-86-unequal",
   "family": "angle_unequal",
   "form": "angle",
+  "template": "../../angle_equal/geometry.rcs",
   "standard_id": "gost-8510-86",
   "standard": "ГОСТ 8510-86",
   "title": "Неравнополочные уголки",

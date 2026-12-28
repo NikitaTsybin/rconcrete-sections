@@ -151,8 +151,8 @@ impl Outline {
             validate(&rings)?;
             fem::solve(&rings, props.area, n, open_profile)
         };
-        let coarse = solve(target / 4, 5.)?;
-        let result = solve(target, 2.5)?;
+        let coarse = solve(target / 4, crate::recipe::COARSE_ARC_STEP)?;
+        let result = solve(target, crate::recipe::ARC_STEP)?;
         Ok(Torsion {
             result,
             coarse: Some(coarse),
@@ -280,8 +280,8 @@ fn calculate_series(
             open,
         )
     };
-    let coarse = solve(target / 4, 5.)?;
-    let fine = solve(target, 2.5)?;
+    let coarse = solve(target / 4, crate::recipe::COARSE_ARC_STEP)?;
+    let fine = solve(target, crate::recipe::ARC_STEP)?;
     Ok(values
         .iter()
         .zip(coarse)

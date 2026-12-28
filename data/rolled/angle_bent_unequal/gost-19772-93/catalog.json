@@ -2,6 +2,7 @@
   "id": "gost-19772-93-angle-bent-unequal",
   "family": "angle_bent_unequal",
   "form": "bent_angle",
+  "template": "../../angle_bent_equal/geometry.rcs",
   "standard_id": "gost-19772-93",
   "standard": "ГОСТ 19772-93",
   "title": "Уголки гнутые неравнополочные",

@@ -2,6 +2,7 @@
   "id": "gost-26020-83-ibeam",
   "family": "ibeam",
   "form": "ibeam",
+  "template": "../geometry.rcs",
   "standard_id": "gost-26020-83",
   "standard": "ГОСТ 26020-83",
   "title": "Двутавры с параллельными гранями полок",

@@ -14,5 +14,12 @@
     0.4,
     0.5
   ],
-  "variants": 44
+  "variants": 44,
+  "versions": {
+    "format": 1,
+    "geometry": 1,
+    "mesh": 1,
+    "torsion": 1,
+    "shear": 1
+  }
 }

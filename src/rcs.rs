@@ -2,6 +2,7 @@
 mod expr;
 mod parse;
 mod rounding;
+mod topology;
 use crate::{add, rolled::Representation, sub, Curve, Outline, Point, Result};
 use parse::{Command, Section};
 use rounding::rounded;
@@ -142,15 +143,21 @@ impl Program {
 
     /// Retain the construction axes, including for dimensions and blocks.
     pub fn evaluate_source(&self, args: &[f64], form: Representation) -> Result<Drawing> {
-        self.evaluate_in(args, form, false)
+        self.evaluate_in(args, form, false, true)
     }
 
     /// The insertion point is the declared centroid, defaulting to (0,0).
     pub fn evaluate(&self, args: &[f64], form: Representation) -> Result<Drawing> {
-        self.evaluate_in(args, form, true)
+        self.evaluate_in(args, form, true, true)
     }
 
-    fn evaluate_in(&self, args: &[f64], form: Representation, place: bool) -> Result<Drawing> {
+    fn evaluate_in(
+        &self,
+        args: &[f64],
+        form: Representation,
+        place: bool,
+        validate: bool,
+    ) -> Result<Drawing> {
         if self.parameters.len() != args.len() || args.iter().any(|v| !v.is_finite()) {
             return Err("Проверьте число и значения параметров".into());
         }
@@ -301,6 +308,9 @@ impl Program {
         if self.blocks && drawing.blocks.is_empty() {
             return Err("Не заданы блоки упрощённого сечения".into());
         }
+        if validate {
+            drawing.validate_topology(form == Representation::Simplified)?;
+        }
         if let Some((line, expected)) = centroid {
             let error = |why: String| format!("Строка {line} · {why}");
             if place {
@@ -390,6 +400,7 @@ impl Drawing {
     }
 }
 pub struct Form {
+    pub file: &'static str,
     pub id: &'static str,
     pub label: &'static str,
     pub open: bool,
@@ -436,6 +447,17 @@ impl Form {
     pub fn draw(&self, args: &[f64], form: Representation) -> Result<Drawing> {
         self.draw_in(args, form, true)
     }
+    // Trusted embedded catalogues are validated in full by the catalogue tests.
+    pub(crate) fn draw_catalog(
+        &self,
+        args: &[f64],
+        form: Representation,
+        place: bool,
+    ) -> Result<Drawing> {
+        self.program()?
+            .evaluate_in(args, form, place, false)
+            .map_err(|e| format!("{} · {e}", self.id))
+    }
     pub(crate) fn draw_in(
         &self,
         args: &[f64],
@@ -443,7 +465,7 @@ impl Form {
         place: bool,
     ) -> Result<Drawing> {
         self.program()?
-            .evaluate_in(args, form, place)
+            .evaluate_in(args, form, place, true)
             .map_err(|e| format!("{} · {e}", self.id))
     }
 }

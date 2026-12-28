@@ -6,6 +6,7 @@ use Family::*;
 pub struct Catalog {
     pub id: &'static str,
     pub family: Family,
+    pub extra: &'static [&'static str],
     pub form: &'static str,
     pub standard_id: &'static str,
     pub standard: &'static str,
@@ -22,11 +23,12 @@ pub struct Catalog {
 }
 
 macro_rules! catalog {
-    ($id:literal,$family:ident,$form:literal,$sid:literal,$standard:literal,$title:literal,$revision:expr,$table:literal,$source:literal,$ref:literal,$file:literal,$primary:literal,$series:expr) => {
+    ($id:literal,$family:ident,$form:literal,$extra:expr,$sid:literal,$standard:literal,$title:literal,$revision:expr,$table:literal,$source:literal,$ref:literal,$file:literal,$primary:literal,$series:expr) => {
         Catalog {
             id: $id,
             family: $family,
             form: $form,
+            extra: $extra,
             standard_id: $sid,
             standard: $standard,
             title: $title,

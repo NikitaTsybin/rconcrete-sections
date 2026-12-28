@@ -2,6 +2,7 @@
   "id": "sto-aschm-20-93-ibeam",
   "family": "ibeam",
   "form": "ibeam",
+  "template": "../geometry.rcs",
   "standard_id": "sto-aschm-20-93",
   "standard": "СТО АСЧМ 20-93",
   "title": "Двутавры с параллельными гранями полок",

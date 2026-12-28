@@ -76,6 +76,9 @@ fn lookup(key: MechanicsKey, nu: f64) -> Option<Precomputed> {
     type Index = OnceLock<HashMap<MechanicsKey, Series>>;
     static INDICES: OnceLock<HashMap<&'static str, Index>> = OnceLock::new();
     let dataset = key.dataset()?;
+    if dataset.status != crate::CacheStatus::Current {
+        return None;
+    }
     let indices = INDICES.get_or_init(|| {
         crate::DATASETS
             .iter()

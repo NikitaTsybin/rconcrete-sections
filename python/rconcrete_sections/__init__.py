@@ -252,6 +252,11 @@ class Profile:
         """Код серии сортамента, если она предусмотрена."""
         return self._handle.subclass()
 
+    @property
+    def calculation_status(self) -> str:
+        """Совместимость паспорта набора с ядром. current, stale или missing."""
+        return self._handle.calculation_status()
+
     def precomputed(self, *, simplified: bool = False, nu: float = 0.0) -> Precomputed | None:
         """Характеристики из каталога или None. Пересчёт не запускается."""
         data = self._handle.precomputed(simplified, nu)

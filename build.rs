@@ -1,4 +1,6 @@
 //! Register data folders deterministically. Each standard owns its own series and result file.
+#[path = "src/recipe.rs"]
+mod recipe;
 use serde::Deserialize;
 use std::{
     collections::BTreeSet,
@@ -14,6 +16,7 @@ struct Manifest {
     id: String,
     family: String,
     form: String,
+    template: String,
     standard_id: String,
     standard: String,
     title: String,
@@ -63,16 +66,25 @@ fn slug(s: &str) -> bool {
 fn dataset(data: &mut String, id: &str, folder: &str) {
     let p = format!("data/{folder}/calculated.jsonl");
     let meta = format!("data/{folder}/calculation.json");
-    let results = if Path::new(&p).is_file() {
-        let v: serde_json::Value =
-            serde_json::from_slice(&fs::read(&meta).unwrap_or_else(|e| panic!("{meta}: {e}")))
-                .unwrap();
+    let mut status = "Missing";
+    let mut results = "\"\"".to_string();
+    if Path::new(&p).is_file() && !Path::new(&meta).is_file() {
+        status = "Stale";
+        println!("cargo:warning={meta}: missing calculation metadata, skipping");
+    } else if Path::new(&p).is_file() {
+        let v: serde_json::Value = read(&meta);
         assert_eq!(v["dataset"], id, "{meta}");
-        format!("include_str!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/{p}\"))")
-    } else {
-        "\"\"".into()
-    };
-    writeln!(data,"Dataset {{ id: {id:?}, folder: {folder:?}, #[cfg(feature=\"precomputed\")] results: {results} }},").unwrap();
+        let compatible = serde_json::from_value::<recipe::CalculationRecipe>(v)
+            .is_ok_and(|r| r == recipe::CalculationRecipe::current());
+        if compatible {
+            status = "Current";
+            results = format!("include_str!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/{p}\"))");
+        } else {
+            status = "Stale";
+            println!("cargo:warning={meta}: incompatible mechanical data, skipping");
+        }
+    }
+    writeln!(data,"Dataset {{ id: {id:?}, folder: {folder:?}, status: CacheStatus::{status}, #[cfg(feature=\"precomputed\")] results: {results} }},").unwrap();
 }
 
 #[derive(Deserialize)]
@@ -90,6 +102,8 @@ struct FamilySpec {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Passport {
+    #[serde(skip)]
+    file: String,
     id: String,
     label: String,
     open: bool,
@@ -121,15 +135,51 @@ fn read<T: serde::de::DeserializeOwned>(p: &str) -> T {
     serde_json::from_slice(&fs::read(p).unwrap_or_else(|e| panic!("{p}: {e}")))
         .unwrap_or_else(|e| panic!("{p}: {e}"))
 }
+#[derive(Deserialize)]
+struct TemplateLink {
+    form: String,
+    template: String,
+}
+fn check_link(folder: &str, link: &str, file: &str) {
+    assert!(
+        Path::new(link).is_relative() && !link.contains('\\'),
+        "{folder}: relative path required"
+    );
+    let resolved = Path::new(folder).join(link);
+    assert_eq!(
+        resolved
+            .canonicalize()
+            .unwrap_or_else(|e| panic!("{}: {e}", resolved.display())),
+        Path::new(file).canonicalize().unwrap(),
+        "{folder}: template and form disagree"
+    );
+}
 fn forms(out: &Path) -> std::collections::BTreeMap<String, Passport> {
     let mut entries = std::collections::BTreeMap::new();
     let mut templates = Vec::new();
     let verified: Verified = read("data/forms/verified-v1.json");
-    let mut reg = format!("pub static FORMS:[Form;{}]=[\n", folders("forms").len());
-    for id in folders("forms") {
-        let path = format!("data/forms/{id}");
-        let m: Passport = read(&format!("{path}/form.json"));
-        assert_eq!(id, m.id);
+    let mut locations = Vec::new();
+    for group in ["standard", "parametric", "rolled"] {
+        for family in folders(group) {
+            let path = format!("{group}/{family}");
+            if group == "rolled" {
+                for sid in folders(&path) {
+                    locations.push(format!("data/{path}/{sid}"));
+                }
+            }
+            locations.push(format!("data/{path}"));
+        }
+    }
+    locations.retain(|p| Path::new(p).join("form.json").is_file());
+    let mut reg = format!("pub static FORMS:[Form;{}]=[\n", locations.len());
+    for path in locations {
+        let mut m: Passport = read(&format!("{path}/form.json"));
+        let id = m.id.clone();
+        assert!(
+            slug(&id) && !entries.contains_key(&id),
+            "Invalid or duplicate form in {path}"
+        );
+        m.file = format!("{path}/geometry.rcs");
         let mut params = String::new();
         let mut ids = BTreeSet::new();
         for p in &m.parameters {
@@ -167,6 +217,12 @@ fn forms(out: &Path) -> std::collections::BTreeMap<String, Passport> {
                 Path::new(&format!("data/{}/{id}/geometry.json", t.source)).is_file(),
                 "{path}"
             );
+            let example = format!("data/{}/{id}", t.source);
+            if path != example {
+                let link: TemplateLink = read(&format!("{example}/template.json"));
+                assert_eq!(link.form, id);
+                check_link(&example, &link.template, &m.file);
+            }
             let required = m
                 .parameters
                 .iter()
@@ -200,7 +256,7 @@ fn forms(out: &Path) -> std::collections::BTreeMap<String, Passport> {
             .filter(|(_, key)| **key == id)
             .map(|(k, _)| k)
             .collect::<Vec<_>>();
-        writeln!(reg,"Form{{id:{id:?},label:{:?},open:{},centered:{:?},parameters:&[{params}],source:{src:?},note:{:?},signature:{signature},legacy:{legacy},legacy_catalogs:&{legacy_catalogs:?},compiled:OnceLock::new()}},",m.label,m.open,m.centered,m.note).unwrap();
+        writeln!(reg,"Form{{id:{id:?},file:\"{path}/geometry.rcs\",label:{:?},open:{},centered:{:?},parameters:&[{params}],source:{src:?},note:{:?},signature:{signature},legacy:{legacy},legacy_catalogs:&{legacy_catalogs:?},compiled:OnceLock::new()}},",m.label,m.open,m.centered,m.note).unwrap();
         entries.insert(id, m);
     }
     templates.sort();
@@ -261,6 +317,7 @@ fn registry(out: &Path) -> Vec<(String, FamilySpec)> {
 
 fn main() {
     println!("cargo:rerun-if-changed=data");
+    println!("cargo:rerun-if-changed=src/recipe.rs");
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let mut reg = String::from("pub static CATALOGS: &[Catalog] = &[\n");
     let mut data = String::from("pub static DATASETS: &[Dataset] = &[\n");
@@ -280,15 +337,15 @@ fn main() {
             let form = forms
                 .get(&m.form)
                 .unwrap_or_else(|| panic!("Unknown form in {path}"));
-            for p in &form.parameters {
-                assert!(
-                    matches!(
-                        p.id.as_str(),
-                        "d" | "b" | "h" | "s" | "t" | "R" | "r" | "i_pct"
-                    ) || spec.extra.contains(&p.id),
-                    "Missing {} in {path}",
-                    p.id
-                );
+            check_link(&format!("data/{folder}"), &m.template, &form.file);
+            let extra: Vec<_> = form
+                .parameters
+                .iter()
+                .map(|p| p.id.as_str())
+                .filter(|&k| !matches!(k, "d" | "b" | "h" | "s" | "t" | "R" | "r" | "i_pct"))
+                .collect();
+            if m.primary {
+                assert_eq!(extra, spec.extra, "Primary extra columns in {path}");
             }
             assert_eq!(m.standard_id, sid, "{path}");
             assert_eq!(m.units, "mm", "{path}");
@@ -321,7 +378,7 @@ fn main() {
                 });
                 writeln!(classes,"Subclass {{family:{variant},catalog_id:{:?},code:{:?},label:{:?},slope_pct:{slope:?}}},",m.id,c.code,c.label).unwrap();
             }
-            writeln!(reg,"catalog!({:?},{variant},{:?},{sid:?},{:?},{:?},{:?},{:?},{:?},{:?},{:?},{},&[{classes}]),",
+            writeln!(reg,"catalog!({:?},{variant},{:?},&{extra:?},{sid:?},{:?},{:?},{:?},{:?},{:?},{:?},{:?},{},&[{classes}]),",
                 m.id,m.form,m.standard,m.title,m.revision,m.table,m.source,m.source_table,format!("{folder}/geometry.tsv"),m.primary).unwrap();
             dataset(&mut data, &m.id, &folder);
         }

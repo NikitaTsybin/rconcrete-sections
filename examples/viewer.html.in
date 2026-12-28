@@ -444,7 +444,7 @@ function selectItem(item,fromTable){
   show();
 }
 
-const extraDimensions={b1:'b₁',crown:'Верх',base:'База',pitch:'Шаг',lock_width:'b замка',lock_height:'h замка',nose:'Выступ',offset:'Отступ',r1:'R₁',r2:'R₂',r3:'R₃',r4:'R₄',r5:'R₅',r6:'R₆'};
+const extraDimensions={b1:'b₁',heel:'Пята',depth:'Глубина',inside:'Внутр.',end_in:'x₁',end_out:'x₂',knee_in:'x₃',depth_in:'z₃',knee_out:'x₄',depth_out:'z₄',lift:'Подъём',crown:'Верх',base:'База',pitch:'Шаг',lock_width:'b замка',lock_height:'h замка',nose:'Выступ',offset:'Отступ',r1:'R₁',r2:'R₂',r3:'R₃',r4:'R₄',r5:'R₅',r6:'R₆'};
 const dimKeys=[...new Set(['h','b','b1','d','s','t','R','r','i_pct',...Object.keys(extraDimensions),...entries.flatMap(({row})=>Object.keys(row.dims))])];
 const escapeLabel=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const units=el('units');
@@ -550,7 +550,7 @@ function detailCard(p){
   panel.hidden=metrics.value==='geometry';
   if(panel.hidden)return;
   if(!m?.k){
-    panel.textContent=m?.error||'Прочерк означает, что значение отсутствует.';
+    panel.textContent=p.stale?'Устаревшие расчётные данные. Нужен пересчёт.':m?.error||'Прочерк означает, что значение отсутствует.';
     return;
   }
   const lines=['I<sub>t</sub>','I<sub>ω</sub>','κ<sub>y</sub>','κ<sub>z</sub>'].map((key,i)=>{
@@ -618,7 +618,11 @@ function show(){
   el('source').textContent=g.standard||g.label+' · пример шаблона';
   if(current.series)el('source').textContent+=' · '+current.series.label;
   if(g.table)el('source').textContent+=' · '+(g.table[0].match(/[0-9]/)?'табл. ':'')+g.table;
-  el('source').title=g.catalog_id||'';
+  if(!backup){
+    el('source').textContent+=' · RCS '+row.form;
+    el('source').title=groups[0].templatePaths[row.form];
+    el('editRcs').title='Открыть копию '+groups[0].templatePaths[row.form];
+  }else el('source').title='';
   if(backup){
     el('source').textContent='RCS · '+(p.anchor?'Привязка C = (0, 0)':'Центр тяжести по контуру');
     const c=p.c.map((x,i)=>precise.format(p.centered[i]?0:Number(x.toFixed(6))||0)).join(' ; ');

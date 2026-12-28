@@ -1,0 +1,16 @@
+{
+  "id": "tu-u-27-1-26524137-1375-2008-sheet-pile",
+  "family": "sheet_pile",
+  "form": "larsen_l4_l5",
+  "template": "geometry.rcs",
+  "standard_id": "tu-u-27-1-26524137-1375-2008",
+  "standard": "ТУ У 27.1-26524137-1375:2008",
+  "title": "Шпунт Ларсена Л4 и Л5 · ДМКД",
+  "revision": null,
+  "primary": false,
+  "units": "mm",
+  "table": "Л4, Л5 · контуры DXF",
+  "source": "https://tepsteel.com/fasonnyij-prokat-speczialnogo-naznacheniya/shpuntovyie-svai/",
+  "source_table": "https://ecotorgm.ru/proektirovshchikam",
+  "subclasses": []
+}

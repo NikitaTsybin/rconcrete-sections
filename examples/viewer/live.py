@@ -32,8 +32,8 @@ def revision(manifests_only=False):
     digest = sha256()
     paths = sorted(DATA.glob("rolled/*/*/catalog.json"))
     paths += sorted(DATA.glob("rolled/*/family.json"))
-    paths += sorted(DATA.glob("forms/*/geometry.rcs"))
-    paths += sorted(DATA.glob("forms/*/form.json"))
+    for name in ("geometry.rcs", "form.json", "template.json"):
+        paths += sorted(DATA.rglob(name))
     paths.append(DATA / "forms/verified-v1.json")
     if not manifests_only:
         paths += [TEMPLATE, WASM, *sorted(DATA.rglob("geometry.*")),

@@ -1,6 +1,8 @@
 use super::*;
 use rconcrete_sections::{Dataset, DATASETS};
 use std::collections::BTreeMap;
+#[cfg(feature = "torsion")]
+use std::fmt::Write;
 use std::fs;
 use std::path::Path;
 
@@ -122,12 +124,10 @@ fn run(jobs: &[&Job], root: &Path) -> Result<(), Box<dyn std::error::Error>> {
             continue;
         };
         let path = root.join(dataset.folder);
-        let info = json!({
-            "algorithm":"rconcrete-sections/p2-trefftz-v1", "dataset":dataset.id,
-            "calculated_at":timestamp, "elements_target":rconcrete_sections::CATALOG_ELEMENTS,
-            "coarse_target":rconcrete_sections::CATALOG_ELEMENTS/4, "arc_step_deg":2.5,
-            "coarse_arc_step_deg":5, "nu":rconcrete_sections::CATALOG_NU, "variants":count
-        });
+        let mut info = serde_json::to_value(rconcrete_sections::CalculationRecipe::current())?;
+        info["dataset"] = json!(dataset.id);
+        info["calculated_at"] = json!(timestamp);
+        info["variants"] = json!(count);
         let metadata = serde_json::to_string_pretty(&info)? + "\n";
         for (file, data) in [
             ("calculated.jsonl", results),
@@ -156,9 +156,20 @@ fn read(
     if !file.exists() {
         return Ok(());
     }
-    let meta: Value = serde_json::from_slice(&fs::read(dir.join("calculation.json"))?)?;
+    let passport = dir.join("calculation.json");
+    if !passport.is_file() {
+        eprintln!("{} · нет паспорта расчёта", dataset.id);
+        return Ok(());
+    }
+    let meta: Value = serde_json::from_slice(&fs::read(passport)?)?;
     if meta["dataset"] != dataset.id {
         return Err(format!("Неверная привязка {}", dataset.folder).into());
+    }
+    if !serde_json::from_value::<rconcrete_sections::CalculationRecipe>(meta.clone())
+        .is_ok_and(|r| r == rconcrete_sections::CalculationRecipe::current())
+    {
+        eprintln!("{} · устаревшие расчётные данные", dataset.id);
+        return Ok(());
     }
     let start = records.len();
     for line in fs::read_to_string(file)?.lines() {
@@ -249,6 +260,12 @@ pub fn attach(groups: &mut [Value], jobs: &[Job]) -> Result<(), Box<dyn std::err
                         if m.get("shear").is_some() {
                             count += 1;
                         }
+                    } else if jobs[i]
+                        .key
+                        .dataset()
+                        .is_some_and(|d| root.join(d.folder).join("calculated.jsonl").exists())
+                    {
+                        view["stale"] = json!(true);
                     }
                 }
             }
@@ -256,4 +273,36 @@ pub fn attach(groups: &mut [Value], jobs: &[Job]) -> Result<(), Box<dyn std::err
     }
     eprintln!("Кручение и сдвиг · {count}/{}", jobs.len());
     Ok(())
+}
+
+#[test]
+fn stale_results_are_skipped_before_parsing() {
+    let dir = std::env::temp_dir().join(format!(
+        "rcs-view-test-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&dir).unwrap();
+    let dataset = &DATASETS[0];
+    let path = dir.join(dataset.folder);
+    fs::create_dir_all(&path).unwrap();
+    fs::write(path.join("calculated.jsonl"), "invalid result").unwrap();
+    let mut records = Results::new();
+    read(&dir, dataset, &mut records).unwrap();
+    let mut metadata = json!(rconcrete_sections::CalculationRecipe::current());
+    metadata["dataset"] = json!(dataset.id);
+    let passport = path.join("calculation.json");
+    fs::write(&passport, metadata.to_string()).unwrap();
+    assert!(read(&dir, dataset, &mut records).is_err());
+    for key in ["format", "geometry", "mesh", "torsion", "shear"] {
+        let mut stale = metadata.clone();
+        stale["versions"][key] = json!(999);
+        fs::write(&passport, stale.to_string()).unwrap();
+        read(&dir, dataset, &mut records).unwrap();
+    }
+    assert!(records.is_empty());
+    fs::remove_dir_all(dir).unwrap();
 }

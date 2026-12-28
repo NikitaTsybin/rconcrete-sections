@@ -4,11 +4,6 @@ use crate::{
     Shape,
 };
 
-/// Ориентир числа треугольников мелкой сетки для расчёта каталога.
-pub const CATALOG_ELEMENTS: usize = 5000;
-
-pub const CATALOG_NU: [f64; 6] = [0., 0.1, 0.2, 0.3, 0.4, 0.5];
-
 #[derive(
     Clone, Debug, Eq, PartialEq, Hash, Ord, PartialOrd, serde::Serialize, serde::Deserialize,
 )]
@@ -76,9 +71,26 @@ impl Shape {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CacheStatus {
+    Current,
+    Missing,
+    Stale,
+}
+impl CacheStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Current => "current",
+            Self::Missing => "missing",
+            Self::Stale => "stale",
+        }
+    }
+}
+
 /// Папка сортамента или примера шаблона относительно data/.
 pub struct Dataset {
     pub id: &'static str,
+    pub status: CacheStatus,
     pub folder: &'static str,
     #[cfg(feature = "precomputed")]
     pub(crate) results: &'static str,

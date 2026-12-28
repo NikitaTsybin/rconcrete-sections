@@ -2,6 +2,7 @@
   "id": "gost-10704-91-3-round",
   "family": "tube_round",
   "form": "annulus",
+  "template": "../geometry.rcs",
   "standard_id": "gost-10704-91-3",
   "standard": "ГОСТ 10704-91 · изм. 3",
   "title": "Круглые трубы",

@@ -86,7 +86,7 @@ pub enum Shape {
 }
 
 impl Shape {
-    // Bridge for the typed Rust constructors. All geometry is in data/forms.
+    // Bridge for the typed Rust constructors. See Form::file for the construction drawing.
     pub(crate) fn arguments(&self) -> Result<(&'static str, Vec<f64>)> {
         use Parametric as P;
         use Standard as S;

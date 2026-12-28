@@ -2,6 +2,7 @@
   "id": "gost-8281-80-channel-bent-unequal",
   "family": "channel_bent_unequal",
   "form": "bent_channel_unequal",
+  "template": "../geometry.rcs",
   "standard_id": "gost-8281-80",
   "standard": "ГОСТ 8281-80",
   "title": "Швеллеры гнутые неравнополочные",

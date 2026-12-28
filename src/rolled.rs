@@ -80,7 +80,7 @@ impl Family {
             "name\th\tb\ts\tt\tR\tr\ti_pct"
         }
         .to_owned();
-        for &key in self.extra_keys() {
+        for &key in catalog.extra {
             header.push('\t');
             header.push_str(key);
         }
@@ -119,7 +119,7 @@ impl Family {
                 None
             };
             let mut extra = std::collections::BTreeMap::new();
-            for &key in self.extra_keys() {
+            for &key in catalog.extra {
                 let v = cells
                     .next()
                     .and_then(|c| c.parse::<f64>().ok())
@@ -247,7 +247,7 @@ impl Profile {
         if form == Representation::Simplified && !spec.program()?.has_blocks() {
             return Err("Для этого профиля есть только исходная форма".into());
         }
-        let keys = self.family.extra_keys();
+        let keys = self.catalog().ok_or("Неизвестный сортамент")?.extra;
         if self.extra.len() != keys.len()
             || keys
                 .iter()
@@ -274,7 +274,7 @@ impl Profile {
             .iter()
             .map(|p| self.parameter(p.id))
             .collect::<Result<Vec<_>>>()?;
-        spec.draw_in(&args, form, place)
+        spec.draw_catalog(&args, form, place)
     }
     pub fn rectangles(&self) -> Vec<[Point; 2]> {
         self.source_drawing(Representation::Simplified)

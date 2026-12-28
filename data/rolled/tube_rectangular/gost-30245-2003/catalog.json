@@ -2,6 +2,7 @@
   "id": "gost-30245-2003-rect",
   "family": "tube_rectangular",
   "form": "box",
+  "template": "../geometry.rcs",
   "standard_id": "gost-30245-2003",
   "standard": "ГОСТ 30245-2003",
   "title": "Прямоугольные трубы",

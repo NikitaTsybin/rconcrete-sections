@@ -1,0 +1,35 @@
+\parameters{b,h,s,t,R,r,heel,depth,crown,inside,end_in,end_out,knee_in,depth_in,knee_out,depth_out,lock_height,nose,offset,lift,r1,r2,r3,r4,r5,r6}
+\require{simple==0 && b>0 && h>0 && s>0 && t>s && heel>s && depth>=h}
+\require{inside<crown/2 && crown<b && lock_height<h && nose>offset}
+\set{x}{b/2}
+\set{y}{h/2}
+% Пересечения касательных. Начало в середине номинального габарита.
+\begin{outline}
+    \moveto[fillet=R]{-(crown/2)}{y}
+    \lineto{-(knee_out)}{y-depth_out}
+    \lineto[fillet=r6]{-(end_out)}{heel+y-depth}
+    \lineto[fillet=r5]{-(x-offset)}{heel+y-depth}
+    \lineto[fillet=r4]{-(x-nose)}{lock_height+y-depth}
+    \lineto[fillet=r3]{-(x)}{lock_height+y-depth}
+    \lineto[fillet=r2]{-(x)}{lift+y-depth}
+    \lineto[fillet=r1]{-(end_in)}{y-depth}
+    \lineto{-(knee_in)}{y-depth_in}
+    \lineto[fillet=r]{-(inside)}{y-t}
+    \lineto[fillet=r]{inside}{y-t}
+    \lineto{knee_in}{y-depth_in}
+    \lineto[fillet=r1]{end_in}{y-depth}
+    \lineto[fillet=r2]{x}{lift+y-depth}
+    \lineto[fillet=r3]{x}{lock_height+y-depth}
+    \lineto[fillet=r4]{x-nose}{lock_height+y-depth}
+    \lineto[fillet=r5]{x-offset}{heel+y-depth}
+    \lineto[fillet=r6]{end_out}{heel+y-depth}
+    \lineto{knee_out}{y-depth_out}
+    \lineto[fillet=R]{crown/2}{y}
+    \closepath
+\end{outline}
+\begin{dimensions}
+    \dimension[above]{-x}{y}{x}{y}{b}
+    \dimension[left]{-x}{-y}{-x}{y}{h}
+    \dimension[below]{-crown/2}{y}{crown/2}{y}{crown}
+\end{dimensions}
+\centroid{auto}

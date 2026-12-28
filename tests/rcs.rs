@@ -134,6 +134,8 @@ fn all_passports_have_compatible_contours_and_blocks() {
         for p in c.profiles() {
             let spec = p.form().unwrap();
             let d = p.drawing(Original).unwrap();
+            d.validate_topology(false)
+                .unwrap_or_else(|e| panic!("{} {} {e}", c.id, p.name));
             let g = d.outline.properties().unwrap();
             assert!(
                 g.centroid.iter().all(|v| v.abs() < 1e-8),
@@ -153,6 +155,9 @@ fn all_passports_have_compatible_contours_and_blocks() {
             assert!(g.area > 0. && g.principal[1] > 0.);
             if spec.program().unwrap().has_blocks() {
                 let simple = p.drawing(Simplified).unwrap();
+                simple
+                    .validate_topology(true)
+                    .unwrap_or_else(|e| panic!("{} {} {e}", c.id, p.name));
                 let mut area = 0.;
                 for (i, &[a, b]) in simple.blocks.iter().enumerate() {
                     area += (b[0] - a[0]) * (b[1] - a[1]);

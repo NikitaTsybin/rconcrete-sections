@@ -2,6 +2,7 @@
   "id": "gost-35087-2024-beam",
   "family": "ibeam",
   "form": "ibeam",
+  "template": "../geometry.rcs",
   "standard_id": "gost-35087-2024",
   "standard": "ГОСТ 35087-2024",
   "title": "Двутавры",

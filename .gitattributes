@@ -1,3 +1,4 @@
 * text=auto eol=lf
 /viewer.html linguist-generated=true
 /data/**/calculated.jsonl linguist-generated=true
+/examples/viewer/rcs.wasm.b64 linguist-generated=true

@@ -2,6 +2,7 @@
   "id": "gost-19771-93-angle-bent-equal",
   "family": "angle_bent_equal",
   "form": "bent_angle",
+  "template": "../geometry.rcs",
   "standard_id": "gost-19771-93",
   "standard": "ГОСТ 19771-93",
   "title": "Уголки гнутые равнополочные",

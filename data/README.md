@@ -1,8 +1,54 @@
-# Сортамент для построения контуров
+# Каталог сечений
+
+<!-- catalog_index.py -->
+### Прокат
+
+| Сечение | Документ или пример | Построение | Параметры | Размеры |
+|---|---|---|---|---|
+| [Двутавр](rolled/ibeam/gost-26020-83/README.md) | [ГОСТ 26020-83](rolled/ibeam/gost-26020-83/catalog.json) | [geometry.rcs · ibeam](rolled/ibeam/geometry.rcs) | [form.json](rolled/ibeam/form.json) | [geometry.tsv](rolled/ibeam/gost-26020-83/geometry.tsv) |
+| [Двутавр](rolled/ibeam/gost-35087-2024/README.md) | [ГОСТ 35087-2024](rolled/ibeam/gost-35087-2024/catalog.json) | [geometry.rcs · ibeam](rolled/ibeam/geometry.rcs) | [form.json](rolled/ibeam/form.json) | [geometry.tsv](rolled/ibeam/gost-35087-2024/geometry.tsv) |
+| [Двутавр](rolled/ibeam/sto-aschm-20-93/README.md) | [СТО АСЧМ 20-93](rolled/ibeam/sto-aschm-20-93/catalog.json) | [geometry.rcs · ibeam](rolled/ibeam/geometry.rcs) | [form.json](rolled/ibeam/form.json) | [geometry.tsv](rolled/ibeam/sto-aschm-20-93/geometry.tsv) |
+| [Швеллер](rolled/channel/gost-8240-97/README.md) | [ГОСТ 8240-97](rolled/channel/gost-8240-97/catalog.json) | [geometry.rcs · channel](rolled/channel/geometry.rcs) | [form.json](rolled/channel/form.json) | [geometry.tsv](rolled/channel/gost-8240-97/geometry.tsv) |
+| [Уголок равнополочный](rolled/angle_equal/gost-8509-93/README.md) | [ГОСТ 8509-93](rolled/angle_equal/gost-8509-93/catalog.json) | [geometry.rcs · angle](rolled/angle_equal/geometry.rcs) | [form.json](rolled/angle_equal/form.json) | [geometry.tsv](rolled/angle_equal/gost-8509-93/geometry.tsv) |
+| [Уголок неравнополочный](rolled/angle_unequal/gost-8510-86/README.md) | [ГОСТ 8510-86](rolled/angle_unequal/gost-8510-86/catalog.json) | [geometry.rcs · angle](rolled/angle_equal/geometry.rcs) | [form.json](rolled/angle_equal/form.json) | [geometry.tsv](rolled/angle_unequal/gost-8510-86/geometry.tsv) |
+| [Труба квадратная](rolled/tube_square/gost-30245-2003/README.md) | [ГОСТ 30245-2003](rolled/tube_square/gost-30245-2003/catalog.json) | [geometry.rcs · box](rolled/tube_rectangular/geometry.rcs) | [form.json](rolled/tube_rectangular/form.json) | [geometry.tsv](rolled/tube_square/gost-30245-2003/geometry.tsv) |
+| [Труба квадратная](rolled/tube_square/gost-32931-2015/README.md) | [ГОСТ 32931-2015](rolled/tube_square/gost-32931-2015/catalog.json) | [geometry.rcs · box](rolled/tube_rectangular/geometry.rcs) | [form.json](rolled/tube_rectangular/form.json) | [geometry.tsv](rolled/tube_square/gost-32931-2015/geometry.tsv) |
+| [Труба прямоугольная](rolled/tube_rectangular/gost-30245-2003/README.md) | [ГОСТ 30245-2003](rolled/tube_rectangular/gost-30245-2003/catalog.json) | [geometry.rcs · box](rolled/tube_rectangular/geometry.rcs) | [form.json](rolled/tube_rectangular/form.json) | [geometry.tsv](rolled/tube_rectangular/gost-30245-2003/geometry.tsv) |
+| [Труба прямоугольная](rolled/tube_rectangular/gost-32931-2015/README.md) | [ГОСТ 32931-2015](rolled/tube_rectangular/gost-32931-2015/catalog.json) | [geometry.rcs · box](rolled/tube_rectangular/geometry.rcs) | [form.json](rolled/tube_rectangular/form.json) | [geometry.tsv](rolled/tube_rectangular/gost-32931-2015/geometry.tsv) |
+| [Труба круглая](rolled/tube_round/gost-10704-91-3/README.md) | [ГОСТ 10704-91 · изм. 3](rolled/tube_round/gost-10704-91-3/catalog.json) | [geometry.rcs · annulus](rolled/tube_round/geometry.rcs) | [form.json](rolled/tube_round/form.json) | [geometry.tsv](rolled/tube_round/gost-10704-91-3/geometry.tsv) |
+| [Труба круглая](rolled/tube_round/gost-32931-2015/README.md) | [ГОСТ 32931-2015](rolled/tube_round/gost-32931-2015/catalog.json) | [geometry.rcs · annulus](rolled/tube_round/geometry.rcs) | [form.json](rolled/tube_round/form.json) | [geometry.tsv](rolled/tube_round/gost-32931-2015/geometry.tsv) |
+| [Труба круглая](rolled/tube_round/gost-8732-78/README.md) | [ГОСТ 8732-78](rolled/tube_round/gost-8732-78/catalog.json) | [geometry.rcs · annulus](rolled/tube_round/geometry.rcs) | [form.json](rolled/tube_round/form.json) | [geometry.tsv](rolled/tube_round/gost-8732-78/geometry.tsv) |
+| [Швеллер гнутый равнополочный](rolled/channel_bent/gost-8278-83/README.md) | [ГОСТ 8278-83](rolled/channel_bent/gost-8278-83/catalog.json) | [geometry.rcs · bent_channel](rolled/channel_bent/geometry.rcs) | [form.json](rolled/channel_bent/form.json) | [geometry.tsv](rolled/channel_bent/gost-8278-83/geometry.tsv) |
+| [Швеллер гнутый неравнополочный](rolled/channel_bent_unequal/gost-8281-80/README.md) | [ГОСТ 8281-80](rolled/channel_bent_unequal/gost-8281-80/catalog.json) | [geometry.rcs · bent_channel_unequal](rolled/channel_bent_unequal/geometry.rcs) | [form.json](rolled/channel_bent_unequal/form.json) | [geometry.tsv](rolled/channel_bent_unequal/gost-8281-80/geometry.tsv) |
+| [Уголок гнутый равнополочный](rolled/angle_bent_equal/gost-19771-93/README.md) | [ГОСТ 19771-93](rolled/angle_bent_equal/gost-19771-93/catalog.json) | [geometry.rcs · bent_angle](rolled/angle_bent_equal/geometry.rcs) | [form.json](rolled/angle_bent_equal/form.json) | [geometry.tsv](rolled/angle_bent_equal/gost-19771-93/geometry.tsv) |
+| [Уголок гнутый неравнополочный](rolled/angle_bent_unequal/gost-19772-93/README.md) | [ГОСТ 19772-93](rolled/angle_bent_unequal/gost-19772-93/catalog.json) | [geometry.rcs · bent_angle](rolled/angle_bent_equal/geometry.rcs) | [form.json](rolled/angle_bent_equal/form.json) | [geometry.tsv](rolled/angle_bent_unequal/gost-19772-93/geometry.tsv) |
+| [Шпунт Ларсена](rolled/sheet_pile/tu-24107-008-00186269-2021/README.md) | [ТУ 24107-008-00186269-2021](rolled/sheet_pile/tu-24107-008-00186269-2021/catalog.json) | [geometry.rcs · larsen_l5um](rolled/sheet_pile/tu-24107-008-00186269-2021/geometry.rcs) | [form.json](rolled/sheet_pile/tu-24107-008-00186269-2021/form.json) | [geometry.tsv](rolled/sheet_pile/tu-24107-008-00186269-2021/geometry.tsv) |
+| [Шпунт Ларсена](rolled/sheet_pile/tu-u-27-1-26524137-1375-2008/README.md) | [ТУ У 27.1-26524137-1375:2008](rolled/sheet_pile/tu-u-27-1-26524137-1375-2008/catalog.json) | [geometry.rcs · larsen_l4_l5](rolled/sheet_pile/tu-u-27-1-26524137-1375-2008/geometry.rcs) | [form.json](rolled/sheet_pile/tu-u-27-1-26524137-1375-2008/form.json) | [geometry.tsv](rolled/sheet_pile/tu-u-27-1-26524137-1375-2008/geometry.tsv) |
+
+### Простые сечения
+
+| Сечение | Документ или пример | Построение | Параметры | Размеры |
+|---|---|---|---|---|
+| [Кольцо](standard/annulus/README.md) | Пример | [geometry.rcs · annulus](rolled/tube_round/geometry.rcs) | [form.json](rolled/tube_round/form.json) | [geometry.json](standard/annulus/geometry.json) |
+| [Круг](standard/circle/README.md) | Пример | [geometry.rcs · circle](standard/circle/geometry.rcs) | [form.json](standard/circle/form.json) | [geometry.json](standard/circle/geometry.json) |
+| [Эллипс](standard/ellipse/README.md) | Пример | [geometry.rcs · ellipse](standard/ellipse/geometry.rcs) | [form.json](standard/ellipse/form.json) | [geometry.json](standard/ellipse/geometry.json) |
+| [Прямоугольник](standard/rectangle/README.md) | Пример | [geometry.rcs · rectangle](standard/rectangle/geometry.rcs) | [form.json](standard/rectangle/form.json) | [geometry.json](standard/rectangle/geometry.json) |
+| [Равнобедренный треугольник](standard/triangle/README.md) | Пример | [geometry.rcs · triangle](standard/triangle/geometry.rcs) | [form.json](standard/triangle/form.json) | [geometry.json](standard/triangle/geometry.json) |
+
+### Параметрические сечения
+
+| Сечение | Документ или пример | Построение | Параметры | Размеры |
+|---|---|---|---|---|
+| [Уголок](parametric/angle/README.md) | Пример | [geometry.rcs · angle](rolled/angle_equal/geometry.rcs) | [form.json](rolled/angle_equal/form.json) | [geometry.json](parametric/angle/geometry.json) |
+| [Коробчатое сечение](parametric/box/README.md) | Пример | [geometry.rcs · box](rolled/tube_rectangular/geometry.rcs) | [form.json](rolled/tube_rectangular/form.json) | [geometry.json](parametric/box/geometry.json) |
+| [Швеллер](parametric/channel/README.md) | Пример | [geometry.rcs · channel](rolled/channel/geometry.rcs) | [form.json](rolled/channel/form.json) | [geometry.json](parametric/channel/geometry.json) |
+| [Двутавр](parametric/ibeam/README.md) | Пример | [geometry.rcs · ibeam](rolled/ibeam/geometry.rcs) | [form.json](rolled/ibeam/form.json) | [geometry.json](parametric/ibeam/geometry.json) |
+| [Тавр](parametric/tee/README.md) | Пример | [geometry.rcs · tee](parametric/tee/geometry.rcs) | [form.json](parametric/tee/form.json) | [geometry.json](parametric/tee/geometry.json) |
+<!-- /catalog_index.py -->
 
 ## Формы
 
-Поля `form` в паспортах сортаментов ссылаются на [библиотеку форм](forms). Каждый каталог определяет источник и размеры. Контур, разбиение и размерные линии хранятся в `forms/<id>/geometry.rcs`. Описание [языка и полей паспорта](../RCS.md).
+Откройте папку семейства, например [двутавры](rolled/ibeam/) или [шпунт](rolled/sheet_pile/). В ней есть таблица ссылок на размеры и шаблоны для каждого документа. В `catalog.json` поле `form` задаёт идентификатор из `form.json`, поле `template` задаёт путь к `geometry.rcs` относительно документа. Общий шаблон хранится в папке семейства. Специальный контур, например замок шпунта, хранится рядом с таблицей соответствующего сортамента. [Правила RCS](../RCS.md).
 
 ## Тип сечения и редакция документа
 
@@ -37,6 +83,7 @@
 | [Уголки гнутые неравнополочные](rolled/angle_bent_unequal/gost-19772-93/geometry.tsv) | [ГОСТ 19772-93](https://meganorm.ru/Data2/1/4294852/4294852656.htm), табл. 1, 2 | 22 |
 | Трубы [квадратные](rolled/tube_square/gost-32931-2015/geometry.tsv), [прямоугольные](rolled/tube_rectangular/gost-32931-2015/geometry.tsv), [круглые](rolled/tube_round/gost-32931-2015/geometry.tsv) | [ГОСТ 32931-2015](https://meganorm.ru/Data2/1/4293757/4293757104.htm), табл. А.1, Б.1, В.1 | 415 + 882 + 353 |
 | [Трубы бесшовные горячедеформированные](rolled/tube_round/gost-8732-78/geometry.tsv) | [ГОСТ 8732-78](https://meganorm.ru/Data2/1/4294848/4294848699.htm), табл. 1 | 1 793 |
+| [Шпунт Ларсена Л4 и Л5](rolled/sheet_pile/tu-u-27-1-26524137-1375-2008/geometry.tsv) | [ТУ У 27.1-26524137-1375:2008, чертежи и проверка](rolled/sheet_pile/) | 2 |
 | [Шпунт Ларсена Л5-УМ](rolled/sheet_pile/tu-24107-008-00186269-2021/geometry.tsv) | [ЕВРАЗ, ТУ 24107-008-00186269-2021](https://shpunt.evraz.com/technical_characteristics_of_larsen_sheet_pile_l5_um/), рис. 1, 2 | 1 |
 
 ### Особенности дополнительных сортаментов
@@ -64,6 +111,8 @@
 [Примеры построения из данных каталога](examples.svg)
 
 ## Расчётные характеристики
+
+Паспорт `calculation.json` содержит версии формата, геометрии, сетки, кручения и сдвига. Библиотека при сборке и просмотрщик при генерации сверяют их с [текущим алгоритмом](../src/recipe.rs), параметрами двух сеток, шагами дуг и набором ν. При отсутствии паспорта или несовпадении версии готовые результаты набора недоступны. Геометрия остаётся доступной. Состояние набора можно проверить через `Dataset.status` и `Profile.calculation_status` в Python. Для конкретного типоразмера дополнительно проверяется ключ геометрии.
 
 Исходные размеры хранятся в TSV. `calculated.jsonl` внутри каждого набора содержит только ключи и результаты. Одна строка соответствует одной форме одного профиля и имеет вид `[ключ, результаты]`.
 

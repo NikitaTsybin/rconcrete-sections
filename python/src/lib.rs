@@ -215,6 +215,12 @@ struct Handle {
 
 #[pymethods]
 impl Handle {
+    fn calculation_status(&self) -> &'static str {
+        self.shape
+            .mechanics_key(form(false))
+            .and_then(|k| k.dataset())
+            .map_or("missing", |d| d.status.as_str())
+    }
     #[pyo3(signature=(simple,nu=0.0))]
     fn precomputed(&self, simple: bool, nu: f64) -> Option<Stored> {
         let v = self.shape.precomputed_at(form(simple), nu)?;
@@ -259,7 +265,11 @@ impl Handle {
             ("r", p.toe),
             ("i_pct", p.slope),
         ]);
-        for &key in p.family.extra_keys() {
+        for &key in p
+            .catalog()
+            .ok_or_else(|| PyValueError::new_err("Неизвестный сортамент"))?
+            .extra
+        {
             dims.insert(key, p.extra[key]);
         }
         Ok((p.name.clone(), p.catalog().map_or("", |c| c.standard), dims))

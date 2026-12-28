@@ -8,7 +8,9 @@ use serde_json::{json, Value};
 mod geometry;
 
 fn view(shape: &Shape, form: Representation) -> Result<Value, String> {
-    geometry::view(shape.source_drawing(form)?, shape.form()?.centered)
+    let drawing = shape.source_drawing(form)?;
+    drawing.validate_topology(form == Representation::Simplified)?;
+    geometry::view(drawing, shape.form()?.centered)
 }
 
 fn entry(
@@ -56,7 +58,7 @@ fn catalogue(jobs: &mut Vec<mechanics::Job>) -> Result<Vec<Value>, String> {
             let mut dims = json!({});
             for key in ["h", "b", "s", "t", "R", "r", "i_pct", "d"]
                 .into_iter()
-                .chain(f.extra_keys().iter().copied())
+                .chain(catalog.extra.iter().copied())
             {
                 if p.form()?.parameters.iter().any(|a| a.id == key)
                     || (key == "r" && matches!(f, Family::Rect | Family::Square))
@@ -98,6 +100,10 @@ fn catalogue(jobs: &mut Vec<mechanics::Job>) -> Result<Vec<Value>, String> {
     groups[0]["templates"] = json!(rconcrete_sections::rcs::FORMS
         .iter()
         .map(|form| (form.id, form.source))
+        .collect::<std::collections::BTreeMap<_, _>>());
+    groups[0]["templatePaths"] = json!(rconcrete_sections::rcs::FORMS
+        .iter()
+        .map(|form| (form.id, form.file))
         .collect::<std::collections::BTreeMap<_, _>>());
     Ok(groups)
 }
@@ -201,6 +207,6 @@ mod tests {
             }
         }
         assert_eq!(checked + uncached, jobs.len());
-        assert!(checked >= 9657);
+        assert!(checked >= 9659);
     }
 }

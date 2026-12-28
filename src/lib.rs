@@ -4,7 +4,9 @@ mod precomputed;
 #[cfg(feature = "precomputed")]
 pub use precomputed::Precomputed;
 mod mechanics_key;
-pub use mechanics_key::{Dataset, MechanicsKey, CATALOG_ELEMENTS, CATALOG_NU, DATASETS};
+pub mod recipe;
+pub use mechanics_key::{CacheStatus, Dataset, MechanicsKey, DATASETS};
+pub use recipe::{CalculationRecipe, CATALOG_ELEMENTS, CATALOG_NU};
 mod properties;
 pub mod rcs;
 pub mod rolled;
