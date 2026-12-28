@@ -18,7 +18,13 @@ jobs:
         run: cargo test --release --example viewer
 
   python:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -27,6 +33,7 @@ jobs:
       - run: python verification/catalog_index.py --check
       - run: python -m pip install ".[test]"
       - run: python -m pytest -q python/tests
+      - run: python examples/sections.py
 
   viewer:
     runs-on: ubuntu-latest

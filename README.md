@@ -10,20 +10,40 @@
 
 [Методика](TORSION.md) · [Численные исследования](verification/README.md#повторный-аудит-и-предельные-геометрии) · [Скачать отчёт HTML](https://github.com/NikitaTsybin/rconcrete-sections/raw/refs/heads/main/verification/limits.html)
 
-## Пример на Python
+## Быстрый старт на Python без установки Rust
 
-Из корня клонированного репозитория в окружении с Python 3.10+ и Rust выполните
+[Скачать ZIP с примерами для Windows x64](https://github.com/NikitaTsybin/rconcrete-sections/releases/download/v0.1.3/rconcrete-sections-0.1.3-python-win_amd64.zip) · [Скачать только wheel](https://github.com/NikitaTsybin/rconcrete-sections/releases/download/v0.1.3/rconcrete_sections-0.1.3-cp310-abi3-win_amd64.whl) · [Все файлы выпуска](https://github.com/NikitaTsybin/rconcrete-sections/releases/tag/v0.1.3)
+
+Нужен обычный 64-разрядный CPython 3.10+ с GIL. Для **Windows x64** установите библиотеку одной командой
 
 ```shell
-python -m pip install .
-python examples/sections.py
+python -m pip install --only-binary=:all: https://github.com/NikitaTsybin/rconcrete-sections/releases/download/v0.1.3/rconcrete_sections-0.1.3-cp310-abi3-win_amd64.whl
+```
+
+**Установка без интернета**. Скачайте ZIP и распакуйте его. В папке с файлом `.whl` выполните
+
+```shell
+python -m pip install --no-index --only-binary=:all: ./rconcrete_sections-0.1.3-cp310-abi3-win_amd64.whl
+python sections.py
+```
+
+Если скачали только wheel, выполните первую команду и проверьте установку примером ниже. Скрипт `sections.py` и блокнот `sections.ipynb` входят в ZIP. В Windows вместо `python` можно использовать `py`. Для другой платформы выберите соответствующий wheel среди файлов выпуска. Расчётное ядро Rust и каталог входят в пакет.
+
+```python
+import rconcrete_sections as rs
+
+beam = rs.profile("ibeam", "30Б1")
+print(round(beam.properties().A / 100, 3))          # 40.801 см²
+saved = beam.precomputed(nu=0.3)
+if saved is not None:
+    print(round(saved.It / 10_000, 4))             # 8.5193 см⁴
 ```
 
 [Скрипт без Jupyter](examples/sections.py) читает готовые характеристики 30Б1, строит уголок по коду RCS и рассчитывает сборку из четырёх профилей при ν = 0,3. Функция `rs.shear_parts()` вызывает решатель Rust через PyO3. Профили связаны по общим граням без проскальзывания. Для рисунка дополнительно установите Matplotlib и укажите имя выходного файла.
 
 ```shell
 python -m pip install matplotlib
-python examples/sections.py --plot assembly.png
+python sections.py --plot assembly.png
 ```
 
 [Блокнот Jupyter](examples/sections.ipynb) · [Интерфейс и установка Python](python/README.md)

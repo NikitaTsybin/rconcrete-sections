@@ -1,8 +1,25 @@
-"""Расчёт на Rust из Python. Пример запуска из корня репозитория в README.md."""
+"""Расчёт на Rust из Python. Запуск после установки пакета — python sections.py."""
 from argparse import ArgumentParser
 from pathlib import Path
 
 import rconcrete_sections as rs
+
+
+# Геометрия входит в пример, поэтому его можно скачать отдельно от репозитория.
+ANGLE_CODE = r"""
+\parameters{b,h,t,R,r}
+\require{t>0 && t<min(b,h) && R>=0 && r>=0}
+\begin{outline}
+    \moveto{0}{0}
+    \lineto{b}{0}
+    \lineto[fillet=r]{b}{t}
+    \lineto[fillet=R]{t}{t}
+    \lineto[fillet=r]{t}{h}
+    \lineto{0}{h}
+    \closepath
+\end{outline}
+\centroid{auto}
+"""
 
 
 def main():
@@ -19,10 +36,9 @@ def main():
     if saved is not None:
         print(f"Из каталога · It = {saved.It / 1e4:.4f} см⁴")
 
-    # Шаблон RCS из репозитория. Свойства вычисляются до замены дуг отрезками.
-    path = Path(__file__).resolve().parents[1] / "data/rolled/angle_equal/geometry.rcs"
+    # Свойства вычисляются до замены дуг отрезками.
     dims = dict(b=100, h=100, t=8, R=12, r=4)
-    angle = rs.rcs(path.read_text(encoding="utf-8-sig"), dims, angle_step=2.5)
+    angle = rs.rcs(ANGLE_CODE, dims, angle_step=2.5)
     print(f"Уголок из RCS · A = {angle.properties.A / 100:.3f} см²")
 
     # Полки двутавров соприкасаются торцами. Уголки ставим спинками друг к другу.
@@ -61,4 +77,8 @@ def main():
 
 
 if __name__ == "__main__":
+    # При перенаправлении вывода Windows может выбрать cp1251 без знаков см² и κ.
+    import sys
+    if hasattr(sys.stdout, "reconfigure") and not sys.stdout.isatty():
+        sys.stdout.reconfigure(encoding="utf-8")
     main()

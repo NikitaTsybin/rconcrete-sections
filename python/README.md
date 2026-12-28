@@ -2,6 +2,44 @@
 
 Интерфейс использует расчётное ядро Rust через PyO3. Размеры задаются в мм, точки в порядке (y, z). NumPy и pandas нужны только для преобразования массивов, таблиц и примеров.
 
+## Быстрый старт на Python без установки Rust
+
+[Скачать ZIP с примерами для Windows x64](https://github.com/NikitaTsybin/rconcrete-sections/releases/download/v0.1.3/rconcrete-sections-0.1.3-python-win_amd64.zip) · [Скачать только wheel](https://github.com/NikitaTsybin/rconcrete-sections/releases/download/v0.1.3/rconcrete_sections-0.1.3-cp310-abi3-win_amd64.whl) · [Все файлы выпуска](https://github.com/NikitaTsybin/rconcrete-sections/releases/tag/v0.1.3)
+
+Нужен обычный 64-разрядный CPython 3.10+ с GIL. Для **Windows x64** установите библиотеку одной командой
+
+```shell
+python -m pip install --only-binary=:all: https://github.com/NikitaTsybin/rconcrete-sections/releases/download/v0.1.3/rconcrete_sections-0.1.3-cp310-abi3-win_amd64.whl
+```
+
+**Установка без интернета**. Скачайте ZIP и распакуйте его. В папке с файлом `.whl` выполните
+
+```shell
+python -m pip install --no-index --only-binary=:all: ./rconcrete_sections-0.1.3-cp310-abi3-win_amd64.whl
+python sections.py
+```
+
+Если скачали только wheel, выполните первую команду и проверьте установку примером ниже. Скрипт `sections.py` и блокнот `sections.ipynb` входят в ZIP. В Windows вместо `python` можно использовать `py`. Для другой платформы выберите соответствующий wheel среди файлов выпуска. Расчётное ядро Rust и каталог входят в пакет.
+
+```python
+import rconcrete_sections as rs
+
+beam = rs.profile("ibeam", "30Б1")
+print(round(beam.properties().A / 100, 3))          # 40.801 см²
+saved = beam.precomputed(nu=0.3)
+if saved is not None:
+    print(round(saved.It / 10_000, 4))             # 8.5193 см⁴
+```
+
+Для запуска [блокнота](../examples/sections.ipynb) из распакованного комплекта установите дополнительные зависимости в том же окружении
+
+```shell
+python -m pip install jupyterlab ipykernel numpy matplotlib pandas
+python -m jupyterlab sections.ipynb
+```
+
+[Скрипт](../examples/sections.py) работает и отдельно от исходного дерева. Команда `python sections.py --plot assembly.png` создаёт рисунок с центрами тяжести и сдвига, если установлен Matplotlib.
+
 ## Локальная установка из исходников
 
 Понадобятся Python 3.10 или новее, Rust и системный компоновщик. Из корня библиотеки в выбранном виртуальном окружении выполните
@@ -12,8 +50,6 @@ python -m jupyterlab examples/sections.ipynb
 ```
 
 Для установки без блокнота достаточно `python -m pip install .`. При изменении Rust-кода расширение нужно собрать заново. Исходники примера находятся в [sections.ipynb](../examples/sections.ipynb).
-
-Пример без Jupyter доступен в [examples/sections.py](../examples/sections.py). Запустите `python examples/sections.py` из корня репозитория. Ключ `--plot assembly.png` сохраняет рисунок с центрами тяжести и сдвига и требует Matplotlib.
 
 <img src="../examples/assembly.png" width="430" alt="Два двутавра 30Б1 с парой уголков и положением центров тяжести и сдвига">
 
@@ -32,6 +68,8 @@ outer, holes = drawing.contour.arrays()
 ```
 
 Метод принимает текст и словарь размеров по именам из `\parameters`. Свойства вычисляются по исходной геометрии, `angle_step` задаёт шаг дуг для ломаной. Параметр `center` задаёт положение точки вставки, `angle` — угол поворота в градусах. При `\centroid{auto}` точка вставки совпадает с центром тяжести. Без команды `\centroid` это начало координат чертежа. Для шаблона с упрощённой формой доступно `simplified=True`. Для совместного расчёта передайте контуры с общей гранью в `rs.shear_parts()`.
+
+**Точность дуг.** `drawing.properties` учитывает исходные кривые. При вызове `rs.shear_parts([drawing.contour])` или `rs.torsion(drawing.contour.outer, drawing.contour.holes)` решатель получает ломаную и не восстанавливает дуги. Увеличение `elements` уточняет только сетку внутри этой ломаной. Для проверки сходимости отдельно уменьшайте `angle_step` при построении контура и увеличивайте `elements` при расчёте.
 
 ## Выбор редакции и формы
 
@@ -88,7 +126,22 @@ outer, holes = p.contour(angle_step=10).arrays()   # NumPy
 df = beams.to_dataframe(include_properties=True)  # pandas
 ```
 
-Коды сортамента — `ibeam`, `channel`, `angle` (равнополочный), `angle_u` (неравнополочный), `square`, `box`, `round`. По умолчанию таблица содержит только обозначения, стандарт и размеры.
+По умолчанию таблица содержит только обозначения, стандарт и размеры. Список семейств установленной сборки возвращает `rs.families()`.
+
+| Код | Семейство |
+| --- | --- |
+| `ibeam` | Двутавр |
+| `channel` | Швеллер |
+| `angle` | Уголок равнополочный |
+| `angle_u` | Уголок неравнополочный |
+| `square` | Труба квадратная |
+| `box` | Труба прямоугольная |
+| `round` | Труба круглая |
+| `channel_bent` | Швеллер гнутый равнополочный |
+| `channel_bent_unequal` | Швеллер гнутый неравнополочный |
+| `angle_bent_equal` | Уголок гнутый равнополочный |
+| `angle_bent_unequal` | Уголок гнутый неравнополочный |
+| `sheet_pile` | Шпунт Ларсена |
 
 | Функция | Тип | Обязательные размеры | Дополнительные размеры |
 |---|---|---|---|

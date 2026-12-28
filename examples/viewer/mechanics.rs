@@ -306,3 +306,39 @@ fn stale_results_are_skipped_before_parsing() {
     assert!(records.is_empty());
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[cfg(all(test, feature = "precomputed"))]
+#[test]
+fn catalog_013_keeps_original_arc_step() {
+    // The v0.1.3 rule uses *coarse* Iω. The cache stores fine Iω and
+    // |fine - coarse| / fine, so even the smaller possible value must pass.
+    let mut jobs = Vec::new();
+    catalogue(&mut jobs).unwrap();
+    let mut checked = 0;
+    let mut minimum = f64::INFINITY;
+    for job in jobs {
+        if !job.shape.is_open_profile() {
+            continue;
+        }
+        let Some(saved) = job.shape.precomputed(job.form) else {
+            continue;
+        };
+        let g = job
+            .shape
+            .outline([0.; 2], 0., job.form)
+            .unwrap()
+            .properties()
+            .unwrap();
+        let lower = saved.i_omega.unwrap() * (1. - saved.changes[1].unwrap());
+        let eta = lower / (g.area * (g.inertia[0] + g.inertia[1]));
+        assert!(
+            eta.is_finite() && eta >= 1e-5,
+            "{:?}: η ≥ {eta}, check arc refinement",
+            job.key
+        );
+        minimum = minimum.min(eta);
+        checked += 1;
+    }
+    assert!(checked > 0);
+    eprintln!("Open sections: {checked}, minimum lower bound: {minimum:e}");
+}
