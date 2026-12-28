@@ -81,6 +81,50 @@ fn asymmetric_rotation_and_shift() {
 }
 
 #[test]
+fn full_compliance_rotates_with_the_section() {
+    let p = Family::Unequal.find("100×63×8").unwrap();
+    let shift = [70., 25.];
+    for n in [1500, 5000] {
+        let a = p
+            .outline([0.; 2], 0., Original)
+            .unwrap()
+            .shear(n, 0.3)
+            .unwrap()
+            .result;
+        let [yy, zz, yz] = a.compliance;
+        for angle in [17.0_f64, 37., 64., 123.] {
+            let b = p
+                .outline(shift, angle, Original)
+                .unwrap()
+                .shear(n, 0.3)
+                .unwrap()
+                .result;
+            let (s, c) = angle.to_radians().sin_cos();
+            // C' = R C R^T. Normalise by the Frobenius norm so near-zero
+            // off-diagonal entries do not impose an arbitrary relative error.
+            let expected = [
+                c * c * yy + s * s * zz - 2. * c * s * yz,
+                s * s * yy + c * c * zz + 2. * c * s * yz,
+                c * s * (yy - zz) + (c * c - s * s) * yz,
+            ];
+            let diff = std::array::from_fn(|i| b.compliance[i] - expected[i]);
+            let norm = |[u, v, w]: [f64; 3]| (u * u + v * v + 2. * w * w).sqrt();
+            assert!(
+                norm(diff) < 2e-5 * norm(a.compliance),
+                "n={n} angle={angle} C={diff:?}"
+            );
+            let [y, z] = a.center;
+            near(b.center[0], shift[0] + c * y - s * z, 0.0005);
+            near(b.center[1], shift[1] + s * y + c * z, 0.0005);
+            for (i, &cii) in expected[..2].iter().enumerate() {
+                near(b.shear_areas[i] * cii, 1., 3e-5);
+                near(b.kappa[i] * a.area * cii, 1., 3e-5);
+            }
+        }
+    }
+}
+
+#[test]
 fn double_beam() {
     let p = Family::Beam.find("30Б1").unwrap();
     for (positions, kappa) in [
@@ -130,5 +174,40 @@ fn stored_shear_and_incompressible_limit() {
             near(stored.it / calc.torsion.it, 1., 1e-6);
         }
         assert!(shape.precomputed_at(Original, 0.35).is_none());
+    }
+}
+
+#[test]
+fn roundoff_at_joint_does_not_hide_real_gaps_or_overlaps() {
+    let pair = |gap: f64| [rect(50., 100., -25., 0.), rect(50., 100., 25. + gap, 0.)];
+    let exact = shear_parts(&pair(0.), 1200, 0.).unwrap().result;
+    for gap in [1e-14, -1e-14] {
+        let result = shear_parts(&pair(gap), 1200, 0.).unwrap().result;
+        near(result.kappa[0], exact.kappa[0], 1e-6);
+        near(result.area, 10000., 1e-7);
+        near(result.kappa[0], 5. / 6., 2e-6);
+    }
+    for gap in [1e-6, -1e-6] {
+        assert!(shear_parts(&pair(gap), 400, 0.).is_err());
+    }
+}
+
+#[test]
+fn short_partial_joint_at_an_angle() {
+    let parts = [rect(50., 100., -25., -49.995), rect(50., 100., 25., 49.995)];
+    let a = shear_parts(&parts, 1000, 0.3).unwrap().result;
+    let (sin, cos) = 37_f64.to_radians().sin_cos();
+    let mut turned = parts;
+    for part in &mut turned {
+        for edge in &mut part.outer {
+            edge.map(|[x, y]| [x * cos - y * sin + 25., x * sin + y * cos - 30.]);
+        }
+    }
+    let b = shear_parts(&turned, 1000, 0.3).unwrap().result;
+    let trace = |v: [f64; 3]| v[0] + v[1];
+    near(trace(a.compliance) / trace(b.compliance), 1., 0.002);
+    near(b.area, 10000., 1e-6);
+    for p in b.parts {
+        near(p.area, 5000., 1e-6);
     }
 }

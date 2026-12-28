@@ -234,6 +234,19 @@ impl Profile {
                 .ok_or_else(|| format!("Не задан размер {k}"))?,
         })
     }
+    // Geometry and stored results must agree on the parameter names and domain.
+    pub(crate) fn validate_extra(&self) -> Result<()> {
+        let keys = self.catalog().ok_or("Неизвестный сортамент")?.extra;
+        if self.extra.len() != keys.len()
+            || keys
+                .iter()
+                .any(|&k| !self.extra.get(k).is_some_and(|x| x.is_finite() && *x > 0.))
+        {
+            return Err("Проверьте дополнительные размеры профиля".into());
+        }
+        Ok(())
+    }
+
     /// Insertion axes per the RCS centroid directive.
     pub fn drawing(&self, form: Representation) -> Result<crate::rcs::Drawing> {
         self.draw_in(form, true)
@@ -247,14 +260,7 @@ impl Profile {
         if form == Representation::Simplified && !spec.program()?.has_blocks() {
             return Err("Для этого профиля есть только исходная форма".into());
         }
-        let keys = self.catalog().ok_or("Неизвестный сортамент")?.extra;
-        if self.extra.len() != keys.len()
-            || keys
-                .iter()
-                .any(|&k| !self.extra.get(k).is_some_and(|x| x.is_finite() && *x > 0.))
-        {
-            return Err("Проверьте дополнительные размеры профиля".into());
-        }
+        self.validate_extra()?;
         if [self.s, self.root, self.toe, self.slope]
             .iter()
             .any(|v| !v.is_finite() || *v < 0.)

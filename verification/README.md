@@ -49,3 +49,23 @@ python verification/shear_report.py
 ```
 
 В независимом расчёте части объединяются средствами Shapely. В RConcrete шов сохраняется для интегрирования по частям. Для контроля при ν = 0,3 в sectionproperties задан один материал с E = 1. В файле shear.csv все размеры в мм, площади в мм², It в мм⁴. Поля ref относятся к sectionproperties, base к RConcrete с целевыми 2400 КЭ. Основные величины относятся к 9600 КЭ. В таблицах показано фактическое количество элементов.
+
+## Повторный аудит и предельные геометрии
+
+[Сравнение до и после](limits.html) · [Исходный отчёт](before/limits.html) · [Основной расчёт](limits.csv) · [Прямой метод](limits_direct.csv) · [Сравнение с sectionproperties](limits_reference.csv)
+
+Для воспроизведения нужны текущая сборка Python с обычным итерационным методом и sectionproperties 3.7.3. Команда для прямого решателя ниже приведена для PowerShell. Прогон обновляет CSV и отчёт. В папке `before` остаются результаты исходного решателя 0.1.2. В `limits_curves.csv` эллипс передаётся как кривая, в `limits.csv` он задаётся многоугольником.
+
+```powershell
+maturin develop --release
+python verification/limits.py
+cargo run --release --quiet --features catalog-direct --example limits_direct | Set-Content -Encoding utf8 verification/limits_direct.csv
+cargo run --release --quiet --features torsion --example limits_curves | Set-Content -Encoding utf8 verification/limits_curves.csv
+python verification/limits_reference.py
+python verification/limits_tips.py
+python verification/limits_report.py
+```
+
+В CSV поле `parameter` задаёт толщину стенки в мм для кольца, коробки и уголка, относительное отличие полуосей для эллипса, длину контакта в мм для составного сечения либо угол в градусах для проверки поворота. Число элементов на итоговой сетке указано в `elements`. Знак разности в процентах соответствует 100 × (результат / ориентир − 1). Для матрицы использована относительная норма Фробениуса. Поле `part_error` показывает абсолютную невязку суммирования вкладов частей в компоненты матрицы, в мм⁻². Время решения не сравнивается.
+
+Постоянные проверки S-04 находятся в [tests/audit.rs](../tests/audit.rs). Поворот и сдвиг уголка проверяет [tests/shear.rs](../tests/shear.rs) при включённом признаке `torsion`. Исследовательские серии запускаются отдельно от модульных тестов и не меняют базу характеристик.

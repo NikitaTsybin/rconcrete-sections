@@ -1,6 +1,5 @@
 use super::Solution;
 use geo::{Contains, Polygon};
-#[cfg(feature = "catalog-direct")]
 mod direct;
 mod shear;
 use crate::{add, mul, sub, Point, Result};
@@ -10,7 +9,7 @@ use spade::{
 };
 use std::collections::{BTreeMap, HashSet};
 
-const MAX_VERTICES: usize = 24000;
+pub(super) const MAX_VERTICES: usize = 24000;
 const MID: [[f64; 3]; 3] = [[0., 0.5, 0.5], [0.5, 0., 0.5], [0.5, 0.5, 0.]];
 
 struct Element {
@@ -122,13 +121,28 @@ fn mesh(
         if !cdt.remove_constraint_edge(edge) {
             return Err("Не удалось выделить общий шов".into());
         }
-        let segments = (((y.x - x.x).hypot(y.y - x.y) / max_area.sqrt()).ceil() as usize).max(1);
+        let length = (y.x - x.x).hypot(y.y - x.y);
+        let spacing = max_area.sqrt();
+        // Short interfaces need resolution even if the global mesh would
+        // fit a single element across the entire seam. Grade towards both tips.
+        let short = length < 0.15 * area.sqrt() && length < 12. * spacing;
+        let uniform = (length / spacing).ceil() as usize;
+        let segments = if short {
+            uniform.max(if target < 2500 { 8 } else { 16 })
+        } else {
+            uniform.max(1)
+        };
         if segments > MAX_VERTICES - cdt.num_vertices() {
             return Err("Слишком много узлов шва".into());
         }
         let mut start = a;
         for i in 1..segments {
-            let t = i as f64 / segments as f64;
+            let u = i as f64 / segments as f64;
+            let t = if short {
+                0.5 * (1. - (std::f64::consts::PI * u).cos())
+            } else {
+                u
+            };
             let p = Point2::new(x.x + (y.x - x.x) * t, x.y + (y.y - x.y) * t);
             let next = cdt.insert(p).map_err(|_| "Неверная координата шва")?;
             seams.push((start, next));
@@ -253,8 +267,7 @@ fn mesh(
 }
 
 struct System {
-    #[cfg(feature = "catalog-direct")]
-    factor: Option<direct::Factor>,
+    factor: std::cell::OnceCell<Option<direct::Factor>>,
     rows: Vec<Vec<(usize, f64)>>,
     rhs: Vec<f64>,
 }
@@ -296,8 +309,7 @@ impl System {
         rows[0].push((0, 1.));
         rhs[0] = 0.;
         Self {
-            #[cfg(feature = "catalog-direct")]
-            factor: direct::Factor::new(&rows),
+            factor: std::cell::OnceCell::new(),
             rows,
             rhs,
         }
@@ -309,7 +321,29 @@ impl System {
         }
     }
 
+    fn direct(&self, rhs: &[f64], norm: f64) -> Option<(Vec<f64>, usize, f64)> {
+        let factor = self
+            .factor
+            .get_or_init(|| direct::Factor::new(&self.rows))
+            .as_ref()?;
+        let solution = factor.solve(rhs);
+        let mut work = vec![0.; rhs.len()];
+        self.apply(&solution, &mut work);
+        let rel = work
+            .iter()
+            .zip(rhs)
+            .map(|(v, w)| (v - w).powi(2))
+            .sum::<f64>()
+            .sqrt()
+            / norm;
+        (rel <= 1e-9).then_some((solution, 1, rel))
+    }
+
     fn solve(&self, rhs: &[f64]) -> Result<(Vec<f64>, usize, f64)> {
+        self.solve_with_limit(rhs, 8000)
+    }
+
+    fn solve_with_limit(&self, rhs: &[f64], limit: usize) -> Result<(Vec<f64>, usize, f64)> {
         fn product(a: &[f64], b: &[f64]) -> f64 {
             a.iter().zip(b).map(|(x, y)| x * y).sum()
         }
@@ -333,26 +367,19 @@ impl System {
         if norm == 0. {
             return Ok((x, 0, 0.));
         }
-        #[cfg(feature = "catalog-direct")]
-        if let Some(factor) = &self.factor {
-            let solution = factor.solve(rhs);
-            let mut work = vec![0.; n];
-            self.apply(&solution, &mut work);
-            let rel = work
-                .iter()
-                .zip(rhs)
-                .map(|(v, w)| (v - w).powi(2))
-                .sum::<f64>()
-                .sqrt()
-                / norm;
-            if rel <= 1e-9 {
-                return Ok((solution, 1, rel));
+        // A successful fallback also serves the remaining RHS on this mesh.
+        let tried_direct = cfg!(feature = "catalog-direct") || self.factor.get().is_some();
+        if tried_direct {
+            if let Some(result) = self.direct(rhs, norm) {
+                return Ok(result);
             }
         }
+        let mut attempted = 0;
         let mut p: Vec<_> = inv.iter().zip(&r).map(|(a, b)| a * b).collect();
         let mut work = vec![0.; n];
         let mut rz = product(&r, &p);
-        for it in 1..=8000 {
+        for it in 1..=limit {
+            attempted = it;
             self.apply(&p, &mut work);
             let d = product(&p, &work);
             if d <= 0. || !d.is_finite() {
@@ -387,6 +414,11 @@ impl System {
                 p[i] = work[i] + beta * p[i];
             }
             rz = next;
+        }
+        if !tried_direct {
+            if let Some((x, n, rel)) = self.direct(rhs, norm) {
+                return Ok((x, attempted + n, rel));
+            }
         }
         Err("Не достигнута сходимость решения системы КЭ сечения".into())
     }
@@ -493,4 +525,32 @@ fn torsion(elements: &[Element], system: &System, area: f64, open: bool) -> Resu
         residual,
         area_difference: mesh_area / area - 1.,
     })
+}
+
+#[cfg(all(test, not(feature = "catalog-direct")))]
+mod tests {
+    use super::*;
+    #[test]
+    fn fallback_reuses_factor_and_checks_residual() {
+        let system = System {
+            factor: Default::default(),
+            rows: vec![vec![(0, 2.), (1, -1.)], vec![(0, -1.), (1, 2.)]],
+            rhs: vec![1., 0.],
+        };
+        let (_, it, _) = system.solve(&[1., 1.]).unwrap();
+        assert_eq!(it, 1);
+        assert!(system.factor.get().is_none());
+        let (x, it, r) = system.solve_with_limit(&system.rhs, 1).unwrap();
+        assert_eq!(it, 2);
+        assert!((x[0] - 2. / 3.).abs() < 1e-12 && (x[1] - 1. / 3.).abs() < 1e-12);
+        assert!(r < 1e-12 && system.factor.get().unwrap().is_some());
+        let (_, it, r) = system.solve(&[0., 1.]).unwrap();
+        assert!(it == 1 && r < 1e-12);
+        let singular = System {
+            factor: Default::default(),
+            rows: vec![vec![(0, 1.), (1, 1.)], vec![(0, 1.), (1, 1.)]],
+            rhs: vec![1., 0.],
+        };
+        assert!(singular.solve_with_limit(&singular.rhs, 0).is_err());
+    }
 }

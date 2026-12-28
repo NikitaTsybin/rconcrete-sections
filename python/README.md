@@ -13,6 +13,26 @@ python -m jupyterlab examples/sections.ipynb
 
 Для установки без блокнота достаточно `python -m pip install .`. При изменении Rust-кода расширение нужно собрать заново. Исходники примера находятся в [sections.ipynb](../examples/sections.ipynb).
 
+Пример без Jupyter доступен в [examples/sections.py](../examples/sections.py). Запустите `python examples/sections.py` из корня репозитория. Ключ `--plot assembly.png` сохраняет рисунок с центрами тяжести и сдвига и требует Matplotlib.
+
+<img src="../examples/assembly.png" width="430" alt="Два двутавра 30Б1 с парой уголков и положением центров тяжести и сдвига">
+
+## Чертёж из текста RCS
+
+В [блокноте Jupyter](../examples/sections.ipynb) раздел 9 строит уголок по коду RCS. Раздел 10 показывает два спаренных двутавра, два уголка и сборку из четырёх профилей. Для чтения шаблона из файла выполните из корня библиотеки
+
+```python
+from pathlib import Path
+import rconcrete_sections as rs
+
+code = Path("data/rolled/angle_equal/geometry.rcs").read_text(encoding="utf-8-sig")
+drawing = rs.rcs(code, dict(b=100, h=100, t=8, R=12, r=4), angle_step=2.5)
+print(drawing.properties.A, drawing.properties.Iy)
+outer, holes = drawing.contour.arrays()
+```
+
+Метод принимает текст и словарь размеров по именам из `\parameters`. Свойства вычисляются по исходной геометрии, `angle_step` задаёт шаг дуг для ломаной. Параметр `center` задаёт положение точки вставки, `angle` — угол поворота в градусах. При `\centroid{auto}` точка вставки совпадает с центром тяжести. Без команды `\centroid` это начало координат чертежа. Для шаблона с упрощённой формой доступно `simplified=True`. Для совместного расчёта передайте контуры с общей гранью в `rs.shear_parts()`.
+
 ## Выбор редакции и формы
 
 ```python

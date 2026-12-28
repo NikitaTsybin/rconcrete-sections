@@ -50,6 +50,9 @@ impl MechanicsKey {
 
 impl Profile {
     pub fn mechanics_key(&self, form: Representation) -> Option<MechanicsKey> {
+        // Preserve the v1 order for valid profiles, but do not let an invalid
+        // map with the same sequence of values reuse their cached results.
+        self.validate_extra().ok()?;
         let mut dims = vec![
             self.h, self.b, self.s, self.t, self.root, self.toe, self.slope,
         ];

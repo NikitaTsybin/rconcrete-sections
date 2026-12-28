@@ -282,15 +282,11 @@ impl Handle {
             .map_err(PyValueError::new_err)
     }
     fn rings(&self, center: Pair, angle: f64, simple: bool, step: f64) -> PyResult<Vec<Vec<Pair>>> {
-        let rings = self
+        let outline = self
             .shape
-            .outline([center.0, center.1], angle, form(simple))
-            .and_then(|o| o.rings(step))
+            .outline(center.into(), angle, form(simple))
             .map_err(PyValueError::new_err)?;
-        Ok(rings
-            .into_iter()
-            .map(|r| r.into_iter().map(|[y, z]| (y, z)).collect())
-            .collect())
+        outline_rings(outline, step)
     }
     fn rectangles(&self) -> PyResult<Vec<(Pair, Pair)>> {
         Ok(self
@@ -390,6 +386,53 @@ fn create(kind: &str, dims: BTreeMap<String, f64>) -> PyResult<Handle> {
         .map_err(PyValueError::new_err)
 }
 
+#[pyfunction]
+fn rcs(
+    source: &str,
+    dimensions: BTreeMap<String, f64>,
+    center: Pair,
+    angle: f64,
+    simple: bool,
+    step: f64,
+) -> PyResult<(Values, Vec<Vec<Pair>>)> {
+    let program = sections::rcs::Program::parse(source.trim_start_matches('\u{feff}'))
+        .map_err(PyValueError::new_err)?;
+    if simple && !program.has_blocks() {
+        return Err(PyValueError::new_err("В шаблоне нет упрощённой формы"));
+    }
+    let args = program
+        .parameters()
+        .iter()
+        .map(|name| {
+            dimensions
+                .get(name)
+                .copied()
+                .ok_or_else(|| PyValueError::new_err(format!("Не задан параметр {name}")))
+        })
+        .collect::<PyResult<Vec<_>>>()?;
+    if let Some(name) = dimensions
+        .keys()
+        .find(|k| !program.parameters().contains(k))
+    {
+        return Err(PyValueError::new_err(format!("Лишний параметр {name}")));
+    }
+    let outline = program
+        .evaluate(&args, form(simple))
+        .and_then(|drawing| drawing.placed(center.into(), angle))
+        .map_err(PyValueError::new_err)?;
+    let props = outline.properties().map_err(PyValueError::new_err)?;
+    Ok((values(props), outline_rings(outline, step)?))
+}
+
+fn outline_rings(outline: Outline, step: f64) -> PyResult<Vec<Vec<Pair>>> {
+    Ok(outline
+        .rings(step)
+        .map_err(PyValueError::new_err)?
+        .into_iter()
+        .map(|r| r.into_iter().map(|[y, z]| (y, z)).collect())
+        .collect())
+}
+
 fn polygon(outer: Vec<Pair>, holes: Vec<Vec<Pair>>) -> PyResult<Outline> {
     let points = |r: Vec<Pair>| r.into_iter().map(|(y, z)| [y, z]).collect::<Vec<_>>();
     Outline::polygon(points(outer), holes.into_iter().map(points).collect())
@@ -447,6 +490,7 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(subclasses, m)?)?;
     m.add_function(wrap_pyfunction!(catalog, m)?)?;
     m.add_function(wrap_pyfunction!(profile, m)?)?;
+    m.add_function(wrap_pyfunction!(rcs, m)?)?;
     m.add_function(wrap_pyfunction!(create, m)?)?;
     m.add_function(wrap_pyfunction!(properties, m)?)?;
     m.add_function(wrap_pyfunction!(torsion, m)?)?;

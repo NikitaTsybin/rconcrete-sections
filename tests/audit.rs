@@ -125,3 +125,55 @@ fn piles_from_dxf() {
         }
     }
 }
+
+#[test]
+fn invalid_extra_names_must_not_reuse_cache() {
+    use rconcrete_sections::{rolled::CATALOGS, Shape};
+    let mut profiles = 0;
+    for catalog in CATALOGS {
+        for p in catalog.profiles() {
+            let Some((name, value)) = p.extra.first_key_value() else {
+                continue;
+            };
+            profiles += 1;
+            assert!(p.mechanics_key(Original).is_some());
+            #[cfg(feature = "precomputed")]
+            assert!(p.precomputed(Original).is_some());
+            let mut invalid = p.clone();
+            invalid.extra.remove(name);
+            invalid.extra.insert(format!("{name}_invalid"), *value);
+            assert!(invalid.extra.values().eq(p.extra.values()));
+            assert!(invalid.outline([0.; 2], 0., Original).is_err());
+            assert!(invalid.mechanics_key(Original).is_none());
+            #[cfg(feature = "precomputed")]
+            assert!(invalid.precomputed(Original).is_none());
+            let shape = Shape::Rolled(invalid);
+            assert!(shape.mechanics_key(Original).is_none());
+            #[cfg(feature = "precomputed")]
+            for nu in rconcrete_sections::CATALOG_NU {
+                assert!(shape.precomputed_at(Original, nu).is_none());
+            }
+        }
+    }
+    assert!(profiles >= 119);
+}
+
+#[test]
+fn extra_parameters_must_match_the_selected_catalog() {
+    let source = Family::SheetPile.find("Л5-УМ").unwrap();
+    let mut p = source.clone();
+    let v = p.extra.remove("base").unwrap();
+    assert!(p.mechanics_key(Original).is_none());
+    p.extra.insert("base_invalid".into(), v);
+    assert!(p.extra.values().eq(source.extra.values()));
+    assert!(p.mechanics_key(Original).is_none());
+    p.extra.insert("base".into(), v);
+    assert!(p.mechanics_key(Original).is_none());
+    p.extra.remove("base_invalid");
+    assert_eq!(p.mechanics_key(Original), source.mechanics_key(Original));
+    for v in [0., -1., f64::INFINITY, f64::NAN] {
+        p.extra.insert("base".into(), v);
+        assert!(p.mechanics_key(Original).is_none());
+        assert!(p.source_drawing(Original).is_err());
+    }
+}

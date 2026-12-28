@@ -7,6 +7,7 @@ use crate::{
 use geo::{Intersects, LineString, Polygon, Validation};
 use std::f64::consts::PI;
 mod fem;
+mod joints;
 
 #[derive(Debug, Clone, Copy)]
 pub struct Solution {
@@ -114,6 +115,24 @@ fn validate(rings: &[Vec<Point>]) -> Result<Polygon<f64>> {
     Ok(poly)
 }
 
+// Iω and A·(Iy+Iz) both scale as length to the sixth power. A fixed
+// absolute threshold would change the mesh when changing units.
+fn arc_step(props: &crate::Properties, estimate: Solution) -> f64 {
+    let step = crate::recipe::ARC_STEP;
+    let Some(iw) = estimate.i_omega else {
+        return step;
+    };
+    let [iy, iz, _] = props.inertia;
+    let relative = iw / (props.area * (iy + iz));
+    if relative < 1e-7 {
+        step / 8.
+    } else if relative < 1e-5 {
+        step / 4.
+    } else {
+        step
+    }
+}
+
 impl Outline {
     /// Последнюю вершину можно не дублировать. Вложенность отверстий проверяется.
     pub fn polygon(outer: Vec<Point>, holes: Vec<Vec<Point>>) -> Result<Self> {
@@ -152,7 +171,7 @@ impl Outline {
             fem::solve(&rings, props.area, n, open_profile)
         };
         let coarse = solve(target / 4, crate::recipe::COARSE_ARC_STEP)?;
-        let result = solve(target, crate::recipe::ARC_STEP)?;
+        let result = solve(target, arc_step(&props, coarse))?;
         Ok(Torsion {
             result,
             coarse: Some(coarse),
@@ -262,11 +281,18 @@ fn calculate_series(
     let solve = |n, step| {
         let mut rings = Vec::new();
         let mut polygons = Vec::new();
+        let mut paths_by_part = Vec::with_capacity(parts.len());
         for part in parts {
             let mut paths = part.rings(step)?;
             for p in paths.iter_mut().flatten() {
                 *p = sub(*p, props.centroid);
             }
+            paths_by_part.push(paths);
+        }
+        if parts.len() > 1 {
+            joints::reconcile(&mut paths_by_part)?;
+        }
+        for paths in paths_by_part {
             polygons.push(validate(&paths)?);
             rings.extend(paths);
         }
@@ -281,7 +307,7 @@ fn calculate_series(
         )
     };
     let coarse = solve(target / 4, crate::recipe::COARSE_ARC_STEP)?;
-    let fine = solve(target, crate::recipe::ARC_STEP)?;
+    let fine = solve(target, arc_step(&props, coarse[0].torsion))?;
     Ok(values
         .iter()
         .zip(coarse)

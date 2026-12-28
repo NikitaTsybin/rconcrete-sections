@@ -192,6 +192,21 @@ class Contour:
         return np.asarray(self.outer), tuple(np.asarray(h) for h in self.holes)
 
 
+@dataclass(frozen=True, slots=True)
+class Drawing:
+    """Свойства исходного контура и его ломаная для графики и обмена."""
+    properties: Properties
+    contour: Contour
+
+
+def rcs(source: str, dimensions: Mapping[str, float], *, center: Point = (0, 0),
+        angle: float = 0, angle_step: float = 10, simplified: bool = False) -> Drawing:
+    """Выполнить текст RCS. center — точка вставки, angle и angle_step в градусах."""
+    props, (outer, *holes) = _core.rcs(source, dict(dimensions), _point(center),
+                                      angle, simplified, angle_step)
+    return Drawing(Properties(**props), Contour(tuple(outer), tuple(tuple(h) for h in holes)))
+
+
 def _point(pair: Iterable[float]) -> Point:
     y, z = pair
     return float(y), float(z)

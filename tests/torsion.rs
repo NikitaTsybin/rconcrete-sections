@@ -107,3 +107,24 @@ fn rolled_warping_regression() {
         close(t.i_omega.unwrap() / 1e6, iw_cm6, 0.001);
     }
 }
+
+#[test]
+fn nearly_circular_warping_uses_finer_curves() {
+    for a in [5.0_f64, 50.] {
+        let b = a * 0.9999;
+        let profile = Shape::Standard(Ellipse {
+            b: 2. * a,
+            h: 2. * b,
+        })
+        .outline([0.; 2], 0., Original)
+        .unwrap();
+        let solution = profile.torsion_fem(true, 1250).unwrap().result;
+        let reference = PI * (a * b).powi(3) / 24. * ((a * a - b * b) / (a * a + b * b)).powi(2);
+        close(solution.i_omega.unwrap(), reference, 0.0001);
+        assert!(solution.area_difference.abs() < 1e-5);
+        // Explicit chords must not be interpreted as arcs.
+        let poly = Outline::polygon(profile.rings(5.).unwrap().remove(0), vec![]).unwrap();
+        let result = poly.torsion_fem(true, 1250).unwrap().result;
+        assert!(result.area_difference.abs() < 1e-10);
+    }
+}
