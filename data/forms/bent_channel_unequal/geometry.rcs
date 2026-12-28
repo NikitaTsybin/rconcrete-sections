@@ -1,0 +1,35 @@
+\parameters{b,h,t,R,b1}
+\require{b>0 && h>0}
+\set{x}{b/2}
+\set{y}{h/2}
+\require{t>0 && t<y && R>=0 && t<b}
+\set{root}{R*(1-simple)}
+\set{ro}{(R+t)*(1-simple)}
+\set{m}{t-x}
+\require{b1<b && b1>t}
+\set{top}{b1-x}
+\begin{outline}
+    \moveto[fillet=ro]{-x}{-y}
+    \lineto{x}{-y}
+    \lineto{x}{-y+t}
+    \lineto[fillet=root]{-x+t}{-y+t}
+    \lineto[fillet=root]{-x+t}{y-t}
+    \lineto{top}{y-t}
+    \lineto{top}{y}
+    \lineto[fillet=ro]{-x}{y}
+    \closepath
+\end{outline}
+
+\begin{simplified}
+    \rectangle{-x}{y-t}{m}{y}
+    \rectangle{m}{y-t}{top}{y}
+    \rectangle{-x}{t-y}{m}{y-t}
+    \rectangle{-x}{-y}{m}{t-y}
+    \rectangle{m}{-y}{x}{t-y}
+\end{simplified}
+
+\begin{dimensions}
+    \dimension[above]{-x}{y}{x}{y}{b}
+    \dimension[left]{-x}{-y}{-x}{y}{h}
+\end{dimensions}
+\centroid{auto}

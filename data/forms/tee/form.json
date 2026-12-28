@@ -1,0 +1,50 @@
+{
+  "id": "tee",
+  "label": "Тавр",
+  "open": true,
+  "centered": [
+    true,
+    false
+  ],
+  "parameters": [
+    {
+      "id": "b",
+      "label": "Ширина",
+      "unit": "mm"
+    },
+    {
+      "id": "h",
+      "label": "Высота",
+      "unit": "mm"
+    },
+    {
+      "id": "s",
+      "label": "Толщина стенки",
+      "unit": "mm"
+    },
+    {
+      "id": "t",
+      "label": "Толщина полки или стенки",
+      "unit": "mm"
+    },
+    {
+      "id": "R",
+      "label": "Основной радиус",
+      "unit": "mm"
+    },
+    {
+      "id": "r",
+      "label": "Радиус носка",
+      "unit": "mm"
+    }
+  ],
+  "note": "",
+  "template": {
+    "source": "parametric",
+    "order": 8,
+    "optional": [
+      "R",
+      "r"
+    ]
+  }
+}

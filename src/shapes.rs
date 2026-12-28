@@ -1,7 +1,7 @@
 //! Геометрические примитивы, профили из сортамента и размеры пользователя.
 use crate::{
     add,
-    rolled::{rounded, Family, Profile, Representation},
+    rolled::{Profile, Representation},
     sketch, sub, Curve, Outline, Point, Result,
 };
 use std::f64::consts::TAU;
@@ -77,208 +77,102 @@ pub enum Parametric {
 pub enum Shape {
     Standard(Standard),
     Rolled(Profile),
+    /// Additional templates registered in form.json, without a dedicated Rust constructor.
+    Defined {
+        key: &'static str,
+        values: Vec<f64>,
+    },
     Parametric(Parametric),
 }
 
-fn positive(dims: &[f64]) -> Result<()> {
-    if dims.iter().all(|v| v.is_finite() && *v > 0.) {
-        Ok(())
-    } else {
-        Err("Нужны положительные конечные размеры в мм".into())
-    }
-}
-
-fn plain(outer: Vec<Curve>) -> Outline {
-    Outline {
-        outer,
-        holes: Vec::new(),
-    }
-}
-
-impl Standard {
-    fn local(self) -> Result<Outline> {
-        let circle = |r| vec![Curve::Circle([[0.; 2], [r, 0.]])];
-        Ok(match self {
-            Self::Rectangle { b, h } => {
-                positive(&[b, h])?;
-                plain(rounded(&[
-                    (-b / 2., -h / 2., 0.),
-                    (b / 2., -h / 2., 0.),
-                    (b / 2., h / 2., 0.),
-                    (-b / 2., h / 2., 0.),
-                ])?)
-            }
-            Self::Circle { d } => {
-                positive(&[d])?;
-                plain(circle(d / 2.))
-            }
-            Self::Annulus { d, t } => {
-                positive(&[d, t, d - 2. * t])?;
-                Outline {
-                    outer: circle(d / 2.),
-                    holes: vec![circle(d / 2. - t)],
-                }
-            }
-            Self::Ellipse { b, h } => {
-                positive(&[b, h])?;
-                plain(vec![Curve::Ellipse([[0.; 2], [b / 2., 0.], [0., h / 2.]])])
-            }
-            Self::Triangle { b, h } => {
-                positive(&[b, h])?;
-                plain(rounded(&[
-                    (-b / 2., -h / 2., 0.),
-                    (b / 2., -h / 2., 0.),
-                    (0., h / 2., 0.),
-                ])?)
-            }
-        })
-    }
-}
-
-impl Parametric {
-    // Используем те же построения, что у сортамента. Для тавра отдельный шаблон.
-    fn template(self) -> Option<Profile> {
-        let (family, b, h, s, t, root, toe, slope) = match self {
-            Self::IBeam {
-                b,
-                h,
-                s,
-                t,
-                root,
-                toe,
-                slope,
-            } => (Family::Beam, b, h, s, t, root, toe, slope),
-            Self::Channel {
-                b,
-                h,
-                s,
-                t,
-                root,
-                toe,
-                slope,
-            } => (Family::Channel, b, h, s, t, root, toe, slope),
-            Self::Angle { b, h, t, root, toe } => (Family::Unequal, b, h, t, t, root, toe, 0.),
-            Self::Box { b, h, t, root } => (Family::Rect, b, h, t, t, root, (root - t).max(0.), 0.),
-            Self::Tee { .. } => return None,
-        };
-        Some(Profile {
-            catalog_id: None,
-            extra: Default::default(),
-            series_id: None,
-            family,
-            name: String::new(),
-            b,
-            h,
-            s,
-            t,
-            root,
-            toe,
-            slope,
-        })
-    }
-
-    fn local(self, form: Representation) -> Result<Outline> {
-        if let Some(p) = self.template() {
-            if p.family == Family::Rect && p.root == 0. {
-                return p.outline([0.; 2], 0., Representation::Simplified);
-            }
-            return p.outline([0.; 2], 0., form);
-        }
-        let Self::Tee {
-            b,
-            h,
-            s,
-            t,
-            root,
-            toe,
-        } = self
-        else {
-            unreachable!()
-        };
-        positive(&[b, h, s, t, b - s, h - t])?;
-        if ![root, toe].iter().all(|r| r.is_finite() && *r >= 0.) {
-            return Err("Проверьте радиусы тавра".into());
-        }
-        let (r, q) = if form == Representation::Original {
-            (root, toe)
-        } else {
-            (0., 0.)
-        };
-        let (x, z, m) = (b / 2., h / 2., s / 2.);
-        Ok(plain(rounded(&[
-            (-m, -z, 0.),
-            (m, -z, 0.),
-            (m, z - t, r),
-            (x, z - t, q),
-            (x, z, 0.),
-            (-x, z, 0.),
-            (-x, z - t, q),
-            (-m, z - t, r),
-        ])?))
-    }
-}
-
 impl Shape {
-    pub fn outline(&self, center: Point, angle: f64, form: Representation) -> Result<Outline> {
-        if !angle.is_finite() || !center.iter().all(|x| x.is_finite()) {
-            return Err("Проверьте положение сечения".into());
-        }
-        let mut shape = match self {
-            Self::Rolled(p) => return p.outline(center, angle, form),
-            Self::Standard(s) => s.local()?,
-            Self::Parametric(p) => p.local(form)?,
-        };
-        let (sin, cos) = angle.to_radians().sin_cos();
-        for edge in shape
-            .outer
-            .iter_mut()
-            .chain(shape.holes.iter_mut().flatten())
-        {
-            edge.map(|[y, z]| add(center, [y * cos - z * sin, y * sin + z * cos]));
-        }
-        Ok(shape)
-    }
-
-    pub fn is_open_profile(&self) -> bool {
-        match self {
-            Self::Standard(_) => false,
-            Self::Rolled(p) => !matches!(p.family, Family::Square | Family::Rect | Family::Round),
-            Self::Parametric(p) => !matches!(p, Parametric::Box { .. }),
-        }
-    }
-
-    pub fn rectangles(&self) -> Result<Vec<[Point; 2]>> {
-        let form = Representation::Simplified;
-        match self {
-            Self::Standard(Standard::Rectangle { b, h }) => {
-                positive(&[*b, *h])?;
-                Ok(vec![[[-b / 2., -h / 2.], [b / 2., h / 2.]]])
-            }
-            Self::Standard(_) => Ok(Vec::new()),
-            Self::Rolled(p) if matches!(p.family, Family::Round | Family::SheetPile) => {
-                Ok(Vec::new())
-            }
+    // Bridge for the typed Rust constructors. All geometry is in data/forms.
+    pub(crate) fn arguments(&self) -> Result<(&'static str, Vec<f64>)> {
+        use Parametric as P;
+        use Standard as S;
+        Ok(match self {
+            Self::Defined { key, values } => (*key, values.clone()),
             Self::Rolled(p) => {
-                p.outline([0.; 2], 0., form)?;
-                Ok(p.rectangles())
+                let spec = p.form()?;
+                (
+                    spec.id,
+                    spec.parameters
+                        .iter()
+                        .map(|k| p.parameter(k.id))
+                        .collect::<Result<_>>()?,
+                )
             }
-            Self::Parametric(p) => {
-                p.local(form)?;
-                if let Some(template) = p.template() {
-                    return Ok(template.rectangles());
-                }
-                let Parametric::Tee { b, h, s, t, .. } = *p else {
-                    unreachable!()
-                };
-                let (x, z, m) = (b / 2., h / 2., s / 2.);
-                Ok(vec![
-                    [[-x, z - t], [-m, z]],
-                    [[-m, z - t], [m, z]],
-                    [[m, z - t], [x, z]],
-                    [[-m, -z], [m, z - t]],
-                ])
-            }
+            Self::Standard(s) => match *s {
+                S::Circle { d } => ("circle", vec![d]),
+                S::Annulus { d, t } => ("annulus", vec![d, t]),
+                S::Ellipse { b, h } => ("ellipse", vec![b, h]),
+                S::Rectangle { b, h } => ("rectangle", vec![b, h]),
+                S::Triangle { b, h } => ("triangle", vec![b, h]),
+            },
+            Self::Parametric(p) => match *p {
+                P::IBeam {
+                    b,
+                    h,
+                    s,
+                    t,
+                    root,
+                    toe,
+                    slope,
+                } => ("ibeam", vec![b, h, s, t, root, toe, slope]),
+                P::Channel {
+                    b,
+                    h,
+                    s,
+                    t,
+                    root,
+                    toe,
+                    slope,
+                } => ("channel", vec![b, h, s, t, root, toe, slope]),
+                P::Angle { b, h, t, root, toe } => ("angle", vec![b, h, t, root, toe]),
+                P::Tee {
+                    b,
+                    h,
+                    s,
+                    t,
+                    root,
+                    toe,
+                } => ("tee", vec![b, h, s, t, root, toe]),
+                P::Box { b, h, t, root } => ("box", vec![b, h, t, root]),
+            },
+        })
+    }
+    pub fn form(&self) -> Result<&'static crate::rcs::Form> {
+        if let Self::Rolled(p) = self {
+            return p.form();
         }
+        crate::rcs::Form::find(self.arguments()?.0)
+    }
+    /// Insertion axes per the RCS centroid directive.
+    pub fn drawing(&self, form: Representation) -> Result<crate::rcs::Drawing> {
+        self.draw_in(form, true)
+    }
+    /// Construction axes used by outline(), rectangles() and the mechanics database.
+    pub fn source_drawing(&self, form: Representation) -> Result<crate::rcs::Drawing> {
+        self.draw_in(form, false)
+    }
+    pub(crate) fn draw_in(&self, form: Representation, place: bool) -> Result<crate::rcs::Drawing> {
+        if let Self::Rolled(p) = self {
+            return p.draw_in(form, place);
+        }
+        let (id, values) = self.arguments()?;
+        crate::rcs::Form::find(id)?.draw_in(&values, form, place)
+    }
+    pub fn outline(&self, center: Point, angle: f64, form: Representation) -> Result<Outline> {
+        self.source_drawing(form)?.placed(center, angle)
+    }
+    pub fn is_open_profile(&self) -> bool {
+        self.form().is_ok_and(|f| f.open)
+    }
+    pub fn rectangles(&self) -> Result<Vec<[Point; 2]>> {
+        if !self.form()?.program()?.has_blocks() {
+            return Ok(Vec::new());
+        }
+        Ok(self.source_drawing(Representation::Simplified)?.blocks)
     }
 }
 

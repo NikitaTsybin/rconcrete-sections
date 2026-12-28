@@ -1,0 +1,41 @@
+\parameters{b,h,s,t,R,r,i_pct}
+\require{b>0 && h>0}
+\set{x}{b/2}
+\set{y}{h/2}
+\require{R>=0 && r>=0 && t>0 && s>0 && s<b}
+\set{root}{R*(1-simple)}
+\set{toe}{r*(1-simple)}
+\require{t<y && i_pct>=0}
+\set{m}{s-x}
+\set{delta}{(x-m)*i_pct*(1-simple)/200}
+\set{tip}{y-t+delta}
+\set{base}{y-t-delta}
+\require{tip<y && base>0}
+\begin{outline}
+    \moveto{-x}{-y}
+    \lineto{x}{-y}
+    \lineto[fillet=toe]{x}{-tip}
+    \lineto[fillet=root]{m}{-base}
+    \lineto[fillet=root]{m}{base}
+    \lineto[fillet=toe]{x}{tip}
+    \lineto{x}{y}
+    \lineto{-x}{y}
+    \closepath
+\end{outline}
+
+\begin{simplified}
+    \rectangle{-x}{y-t}{m}{y}
+    \rectangle{m}{y-t}{x}{y}
+    \rectangle{-x}{t-y}{m}{y-t}
+    \rectangle{-x}{-y}{m}{t-y}
+    \rectangle{m}{-y}{x}{t-y}
+\end{simplified}
+
+\begin{dimensions}
+    \dimension[above]{-x}{y}{x}{y}{b}
+    \dimension[left]{-x}{-y}{-x}{y}{h}
+    \dimension[below]{-x}{0}{m}{0}{s}
+    \dimension[right]{(x+m)/2}{y-t}{(x+m)/2}{y}{t}
+    \radius{R}{m}{base}
+\end{dimensions}
+\centroid{auto}

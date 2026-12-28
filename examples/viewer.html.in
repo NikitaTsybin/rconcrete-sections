@@ -100,6 +100,18 @@ tr[aria-selected=true] td:first-child{box-shadow:inset 4px 0 var(--teal),1px 0 #
 @media(max-width:1100px){main{grid-template-columns:254px minmax(0,1fr) 234px}section,article{padding:14px}#list button{gap:8px}#list button small{font-size:11px}}
 @media(max-width:850px){main{grid-template-columns:240px minmax(0,1fr);height:auto}aside{height:calc(100dvh - 64px);position:sticky;top:0;grid-row:span 2}section{height:75dvh;min-height:470px}article{grid-column:2}#summary{font-size:12px}}
 @media(max-width:610px){#controls{gap:4px}#controls button{font-size:13px;padding:6px 8px}header{height:auto;flex-wrap:wrap;gap:6px;padding:10px 16px}#summary{margin:0;width:100%}main{display:block}aside{position:static;height:338px;border:0}nav{gap:6px;padding:10px 14px}section{height:62dvh}#list button{min-height:39px;padding:6px 14px}}
+#rcsActions{border-top:1px solid var(--line);padding:12px;gap:6px;flex-wrap:wrap}
+#rcsActions button,#rcsPanel button{border:1px solid #c9d6dd;color:var(--teal);font-weight:600;font-size:13px}
+#rcsPanel{overflow:auto;padding:16px;flex:1}
+#rcsPanel .row{justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
+#rcsPanel #applyRcs{background:var(--teal);color:white;width:100%;margin:12px 0}
+#rcsPanel textarea{width:100%;min-height:180px;resize:vertical;font:13px/1.5 Consolas,monospace;border:1px solid #c9d6dd;border-radius:6px;padding:8px;color:inherit}
+#rcsArgs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+#rcsArgs label{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;font-size:13px;color:var(--soft);overflow-wrap:anywhere}
+#rcsError{color:#a53617;margin:0 12px;overflow-wrap:anywhere;font-size:13px}
+#rcsPanel summary{color:var(--teal);cursor:pointer;margin-bottom:8px}
+#rcsHint{background:var(--pale);padding:10px;border-radius:6px;font-size:13px;overflow-wrap:anywhere}
+#title{overflow-wrap:anywhere}
 </style>
 <header>
 <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#007769"/><path d="M7 6H25V10H18V22H25V26H7V22H14V10H7Z" fill="white"/></svg>
@@ -115,6 +127,20 @@ tr[aria-selected=true] td:first-child{box-shadow:inset 4px 0 var(--teal),1px 0 #
 <input type="search" id="search" aria-label="Поиск по всему каталогу" placeholder="Поиск по базе · 30Б1, 80×40×3">
 </nav>
 <div id="list"></div>
+<div id="rcsPanel" hidden>
+<div class="row"><button id="backRcs">← Каталог</button><button id="saveRcs">Скачать .rcs</button></div>
+<h2>Параметры формы</h2>
+<div id="rcsArgs"></div>
+<details id="rcsCode"><summary>Код RCS</summary><textarea id="rcsSource" aria-label="Код RCS" spellcheck="false"></textarea></details>
+<button id="applyRcs">Построить</button>
+<p id="rcsHint"></p>
+</div>
+<p id="rcsError" role="alert"></p>
+<div class="row" id="rcsActions">
+<button id="openRcs">Открыть .rcs</button>
+<button id="editRcs" title="Открыть копию шаблона выбранного сечения">Шаблон .rcs</button>
+<input type="file" id="rcsFile" accept=".rcs" hidden>
+</div>
 </aside>
 <section>
 <div class="row" id="heading">
@@ -229,6 +255,118 @@ const rolled=groups.filter(g=>g.standard), total=rolled.reduce((n,g)=>n+g.rows.l
 el('summary').textContent=fmt(total)+' типоразмеров  ·  '+rolled.length+' сортаментов  ·  '+(entries.length-total)+' шаблонов';
 let current=entries.find(x=>x.row.name==='30Б1')||entries[0], simplified=false;
 let items=[], tabular=false, tableDirty=true;
+const templates=groups[0].templates, rcsSource=el('rcsSource'), rcsError=el('rcsError');
+let backup=null, rcsName='', wasm, lastSource;
+function evaluateRcs(args){
+  if(!wasm){
+    const bytes=Uint8Array.from(atob('__RCS_WASM__'),c=>c.charCodeAt(0));
+    wasm=new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports;
+  }
+  const input=new TextEncoder().encode(JSON.stringify({source:rcsSource.value,args}));
+  if(input.length>524288)throw Error('Размер запроса RCS превышает 512 КиБ.');
+  const addr=wasm.reserve(input.length);
+  new Uint8Array(wasm.memory.buffer,addr,input.length).set(input);
+  const size=wasm.evaluate();
+  const result=JSON.parse(new TextDecoder().decode(new Uint8Array(wasm.memory.buffer,wasm.output(),size)));
+  if(result.error)throw Error(result.error);
+  return result;
+}
+function rcsInputs(names,dims){
+  const grid=el('rcsArgs');
+  grid.replaceChildren();
+  for(const name of names){
+    const label=document.createElement('label'), input=document.createElement('input');
+    label.textContent=name==='i_pct'?'i, %':name+', мм';
+    input.type='text';input.inputMode='decimal';input.name=name;
+    input.value=Object.hasOwn(dims,name)?dims[name]:'';
+    input.onkeydown=e=>{if(e.key==='Enter')buildRcs()};
+    label.append(input);grid.append(label);
+  }
+}
+function buildRcs(defaults){
+  try{
+    const fields=()=>[...el('rcsArgs').querySelectorAll('input')];
+    if(defaults||lastSource!==rcsSource.value){
+      const {names}=evaluateRcs();
+      const dims=defaults||Object.fromEntries(fields().map(x=>[x.name,x.value]));
+      rcsInputs(names,dims);
+      lastSource=rcsSource.value;
+    }
+    const args=fields().map(x=>{
+      const s=x.value.trim().replace(',','.');
+      if(!s||!Number.isFinite(Number(s)))throw Error('Введите число для '+x.name+'.');
+      return Number(s);
+    });
+    const data=evaluateRcs(args);
+    // Drop round-off in displayed centroid coordinates only, in construction units.
+    for(const p of [data.original,data.simple].filter(Boolean)){
+      const [[y,z],[Y,Z]]=p.bounds;
+      const tol=64*Number.EPSILON*Math.max(Y-y,Z-z);
+      p.centered=p.c.map(v=>Math.abs(v)<=tol);
+    }
+    const dims=Object.fromEntries(data.names.map((key,i)=>[key,args[i]]));
+    current={index:+options.value,g:{label:'RCS'},row:{name:rcsName,dims,...data}};
+    items=[current];
+    if(data.simple?.parts?.length===1 && data.simple.path===data.original.path)delete data.simple;
+    if(!data.simple)simplified=false;
+    rcsError.textContent='';
+    document.querySelector('section').hidden=document.querySelector('article').hidden=false;
+    show();
+  }catch(e){
+    rcsError.textContent=e.message;
+    el('rcsHint').textContent='Исправьте код или параметры и нажмите «Построить».';
+    if(lastSource!==rcsSource.value)el('rcsCode').open=true;
+    document.querySelector('section').hidden=document.querySelector('article').hidden=true;
+    if(e instanceof WebAssembly.RuntimeError)wasm=null;
+  }
+}
+function openRcs(name,source,dims){
+  if(!backup){
+    const savedView={current,items,tabular,simplified,metrics:metrics.value};
+    if(tabular)setView(false);
+    backup=savedView;
+  }
+  document.querySelector('nav').hidden=list.hidden=el('editRcs').hidden=el('tableView').parentNode.hidden=true;
+  el('rcsPanel').hidden=false;
+  el('rcsCode').open=false;
+  metrics.value='geometry';
+  simplified=false;
+  rcsName=name;rcsSource.value=source;lastSource=null;
+  el('rcsArgs').replaceChildren();
+  buildRcs(dims);
+}
+el('applyRcs').onclick=()=>buildRcs();
+el('editRcs').onclick=()=>openRcs(current.row.form+'.rcs',templates[current.row.form],current.row.dims);
+el('openRcs').onclick=()=>el('rcsFile').click();
+el('rcsFile').onchange=async e=>{
+  const file=e.target.files[0];e.target.value='';
+  if(!file)return;
+  try{
+    if(file.size>65536)throw Error('Размер файла RCS превышает 64 КиБ.');
+    const source=(await file.text()).replaceAll('\r\n','\n');
+    const match=Object.keys(templates).find(k=>templates[k].trim()===source.trim());
+    const row=(backup?.current||current).row;
+    const sample=match===row.form?row:entries.find(x=>x.row.form===match)?.row;
+    openRcs(file.name,source,sample?.dims||{});
+  }catch(err){rcsError.textContent=err.message}
+};
+el('saveRcs').onclick=()=>{
+  const a=document.createElement('a');
+  a.download=rcsName;a.href=URL.createObjectURL(new Blob([rcsSource.value],{type:'text/plain;charset=utf-8'}));
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+el('backRcs').onclick=()=>{
+  ({current,items,simplified}=backup);
+  const table=backup.tabular;
+  metrics.value=backup.metrics;
+  backup=null;
+  document.querySelector('nav').hidden=list.hidden=el('editRcs').hidden=el('tableView').parentNode.hidden=false;
+  document.querySelector('section').hidden=document.querySelector('article').hidden=!items.length;
+  el('rcsPanel').hidden=true;rcsError.textContent='';
+  tableDirty=true;
+  setView(table);
+};
+
 function refresh(){
   const q=normalize(search.value);
   const code=subclasses.value;
@@ -243,6 +381,7 @@ function refresh(){
   list.replaceChildren();
   document.querySelector('section').hidden=!items.length;
   document.querySelector('article').hidden=!items.length;
+  el("editRcs").disabled=!items.length;
   if(!items.length){
     body.replaceChildren();
     list.innerHTML='<p style="padding:0 16px">Совпадений нет. Измените запрос или очистите поиск.</p>';
@@ -286,7 +425,7 @@ function setView(value){
   document.querySelector('main').classList.toggle('tabular',value);
   el('sectionView').setAttribute('aria-pressed',!value);
   el('tableView').setAttribute('aria-pressed',value);
-  show();
+  if(items.length)show();
 }
 el('tableView').onclick=()=>setView(true);
 el('sectionView').onclick=()=>setView(false);
@@ -306,7 +445,8 @@ function selectItem(item,fromTable){
 }
 
 const extraDimensions={b1:'b₁',crown:'Верх',base:'База',pitch:'Шаг',lock_width:'b замка',lock_height:'h замка',nose:'Выступ',offset:'Отступ',r1:'R₁',r2:'R₂',r3:'R₃',r4:'R₄',r5:'R₅',r6:'R₆'};
-const dimKeys=['h','b','b1','d','s','t','R','r','i_pct',...Object.keys(extraDimensions).filter(k=>k!=='b1')];
+const dimKeys=[...new Set(['h','b','b1','d','s','t','R','r','i_pct',...Object.keys(extraDimensions),...entries.flatMap(({row})=>Object.keys(row.dims))])];
+const escapeLabel=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const units=el('units');
 const powers={'мм':1,'мм²':2,'мм³':3,'мм⁴':4,'мм⁶':6,'мм⁻²':-2};
 function convert(values){
@@ -355,7 +495,7 @@ try{
   if(samples.has(saved))nu.value=saved;
 }catch{}
 function updateNu(){
-  nu.hidden=metrics.value==='geometry'||!samples.size;
+  nu.hidden=!!backup||metrics.value==='geometry'||!samples.size;
   el('method').textContent='Сдвиг при ν = '+(labelNu()||'—')+'. Смещения S и T отсчитаны от центра тяжести. Прочерк означает, что значение отсутствует.';
 }
 nu.onchange=()=>{
@@ -479,6 +619,12 @@ function show(){
   if(current.series)el('source').textContent+=' · '+current.series.label;
   if(g.table)el('source').textContent+=' · '+(g.table[0].match(/[0-9]/)?'табл. ':'')+g.table;
   el('source').title=g.catalog_id||'';
+  if(backup){
+    el('source').textContent='RCS · '+(p.anchor?'Привязка C = (0, 0)':'Центр тяжести по контуру');
+    const c=p.c.map((x,i)=>precise.format(p.centered[i]?0:Number(x.toFixed(6))||0)).join(' ; ');
+    el('rcsHint').textContent=(p.anchor?'Команда \\centroid отсутствует. Для привязки принято C = (0, 0). ':'')+
+      'Центр тяжести по контуру в исходных осях ('+c+') мм.';
+  }
   drawing.setAttribute('aria-label',el('title').textContent);
   el('forms').hidden=tabular ? !items.some(x=>x.row.simple) : !row.simple;
   el('simple').setAttribute('aria-pressed',simplified);
@@ -488,11 +634,11 @@ function show(){
   if(tabular){showTable();return}
   el('parts').textContent=p.parts?'Прямоугольников · '+p.parts.length:'';
   el('dimtitle').textContent=p.parts?'Исходные размеры, мм':'Размеры, мм';
-  el('dimensions').innerHTML=dimKeys.filter(k=>k in row.dims)
-    .map(k=>'<div><i>'+(k==='i_pct'?'i, %':extraDimensions[k]||k)+'</i><b>'+fmt(row.dims[k])+'</b></div>').join('');
+  el('dimensions').innerHTML=(backup?row.names:dimKeys.filter(k=>k in row.dims))
+    .map(k=>'<div><i>'+(k==='i_pct'?'i, %':extraDimensions[k]||escapeLabel(k))+'</i><b>'+fmt(row.dims[k])+'</b></div>').join('');
   showValues(p);
   detailCard(p);
-  el('note').textContent=g.family==='SheetPile'?'Одиночный шпунт с замками. Радиус R₄ принят 20 мм в пределах 10–24 мм по чертежу ЕВРАЗ.':p.parts?'Расчёт по прямоугольникам без радиусов и уклонов.':'Характеристики вычислены по контуру библиотекой RConcrete Sections.';
+  el('note').textContent=g.note || (p.parts?'Расчёт по прямоугольникам без радиусов и уклонов.':'Характеристики вычислены по контуру библиотекой RConcrete Sections.');
   fit();
 }
 let zoom=1, dx=0, dy=0, drag=null;
@@ -534,14 +680,15 @@ function draw(){
   const [[y,z],[Y,Z]]=p.bounds, b=Y-y, height=Z-z;
   const dims=el('sizes').checked;
   const marks=centers(p);
-  const ys=marks.map(o=>p.c[0]+o.d[0]), zs=marks.map(o=>p.c[1]+o.d[1]);
+  const origin=p.anchor||p.c;
+  const ys=marks.map(o=>origin[0]+o.d[0]), zs=marks.map(o=>origin[1]+o.d[1]);
   const lo=Math.min(y,...ys),hi=Math.max(Y,...ys),bottom=Math.min(z,...zs),top=Math.max(Z,...zs);
-  const scale=zoom*Math.min((w-(dims?138:84))/(hi-lo),(h-(dims?156:100))/(top-bottom));
+  const scale=zoom*Math.min((w-(dims?156:84))/(hi-lo),(h-(dims?156:100))/(top-bottom));
   if(scale<=0)return;
   const x=w/2+dx+(dims?15:0)+(y+Y-lo-hi)*scale/2;
   const v=h/2+dy+(dims?7:0)-(z+Z-bottom-top)*scale/2;
   const L=x-scale*b/2, R=x+scale*b/2, T=v-scale*height/2, B=v+scale*height/2;
-  const cx=L+(p.c[0]-y)*scale, cy=B-(p.c[1]-z)*scale;
+  const cx=L+(origin[0]-y)*scale, cy=B-(origin[1]-z)*scale;
   const line=(a,b,c,d)=>'<path d="M'+a+' '+b+'L'+c+' '+d+'"/>';
   const label=(a,b,s)=>'<text x="'+a+'" y="'+b+'" text-anchor="middle" stroke="white" paint-order="stroke" stroke-width="4" fill="currentColor">'+s+'</text>';
   let svg='<g transform="translate('+L+' '+B+') scale('+scale+') translate('+(-y)+' '+z+')" stroke="#006d65" stroke-width="1.6" fill="#92d7ca">';
@@ -551,11 +698,32 @@ function draw(){
   }
   svg+='</g>';
   if(dims){
-    const l=L-30-(y-lo)*scale,t=T-30-(top-Z)*scale;
-    svg+='<g stroke="#657f90" color="#344c60">'+line(L,t-7,L,T-6)+line(R,t-7,R,T-6)+line(L-4,t,R+4,t)
-      +line(l-7,T,L-6,T)+line(l-7,B,L-6,B)+line(l,T-4,l,B+4);
-    for(const [a,b] of [[L,t],[R,t],[l,T],[l,B]]) svg+=line(a-4,b+4,a+4,b-4);
-    svg+=label(x,t-8,fmt(b))+'<g transform="translate('+(l-8)+' '+v+') rotate(-90)">'+label(0,0,fmt(height))+'</g></g>';
+    const px=a=>L+(a[0]-y)*scale, py=a=>B-(a[1]-z)*scale;
+    const slash=(a,b)=>line(a-4,b+4,a+4,b-4);
+    svg+='<g stroke="#657f90" color="#344c60">';
+    for(const dim of p.dimensions){
+      const {a,b,side,value}=dim;
+      const name=escapeLabel(dim.label);
+      const short=w<450 || h<340;
+      const text=(short?'':name+' = ')+fmt(value);
+      if(side==='radius'){
+        if(!short && px(a)+100<R && (py(a)+48)<B){
+          const xx=px(a), yy=py(a);
+          svg+=line(xx,yy,xx+24,yy+28)+line(xx+24,yy+28,xx+94,yy+28)+label(xx+59,yy+23,text);
+        }
+      }else if(side==='below'||side==='above'){
+        const t=side==='above'?T-30-(top-Z)*scale:B+30+(z-bottom)*scale;
+        const i=px(a), j=px(b);
+        svg+=line(i,t, i,py(a))+line(j,t,j,py(b))+line(i,t,j,t)+slash(i,t)+slash(j,t)
+          +label((i+j)/2,t+(side==='above'?-8:19),text);
+      }else{
+        const l=side==='left'?L-30-(y-lo)*scale:R+30+(hi-Y)*scale;
+        const i=py(a), j=py(b), pos=Math.max(T+32,Math.min(B-32,(i+j)/2));
+        svg+=line(l,i,px(a),i)+line(l,j,px(b),j)+line(l,i,l,j)+slash(l,i)+slash(l,j)
+          +'<g transform="translate('+(l+(side==='left'?-8:17))+' '+pos+') rotate(-90)">'+label(0,0,text)+'</g>';
+      }
+    }
+    svg+='</g>';
   }
   if(el('axes').checked){
     svg+='<g stroke="#b65527" color="#954118"><g stroke-dasharray="10 4 2 4">'+line(L-14,cy,R+16,cy)+line(cx,T-16,cx,B+14)+'</g>'
@@ -612,6 +780,7 @@ const mode=el('sourceMode');
 if(liveVersion){
   mode.textContent='Локальная база';
   window.addEventListener('pagehide',()=>{
+    if(backup)return;
     try{sessionStorage.setItem('rcSections.view',JSON.stringify({
       label:current.g.label,catalog:current.g.catalog_id,standard:current.g.standard,name:current.row.name,
       series:subclasses.value,filter:standard.value,search:search.value,
@@ -622,7 +791,7 @@ if(liveVersion){
     try{
       const r=await fetch('/revision',{cache:'no-store'});
       if(!r.ok)throw Error();
-      if(await r.text()!==liveVersion){location.reload();return}
+      if(await r.text()!==liveVersion){if(!backup){location.reload();return}mode.textContent='База обновлена';setTimeout(poll,1800);return}
       mode.textContent='Локальная база';
     }catch{mode.textContent='Нет связи с базой'}
     setTimeout(poll,1800);

@@ -1,0 +1,29 @@
+\parameters{b,h,t,R}
+\require{b>0 && h>0}
+\set{x}{b/2}
+\set{y}{h/2}
+\require{t>0 && t<min(x,y) && R>=0}
+\require{simple || R==0 || (R>=t && R<min(x,y))}
+\begin{outline}
+    \rectangle[fillet=R*(1-simple)]{-x}{-y}{x}{y}
+\end{outline}
+\begin{hole}
+    \rectangle[fillet=max(0,R-t)*(1-simple)]{t-x}{t-y}{x-t}{y-t}
+\end{hole}
+
+\begin{simplified}
+    \rectangle{-x}{y-t}{t-x}{y}
+    \rectangle{t-x}{y-t}{x-t}{y}
+    \rectangle{x-t}{y-t}{x}{y}
+    \rectangle{-x}{t-y}{t-x}{y-t}
+    \rectangle{x-t}{t-y}{x}{y-t}
+    \rectangle{-x}{-y}{t-x}{t-y}
+    \rectangle{t-x}{-y}{x-t}{t-y}
+    \rectangle{x-t}{-y}{x}{t-y}
+\end{simplified}
+
+\begin{dimensions}
+    \dimension[above]{-x}{y}{x}{y}{b}
+    \dimension[left]{-x}{-y}{-x}{y}{h}
+\end{dimensions}
+\centroid{auto}

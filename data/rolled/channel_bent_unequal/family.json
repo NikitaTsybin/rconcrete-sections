@@ -1,0 +1,12 @@
+{
+  "variant": "BentUnequalChannel",
+  "order": 9,
+  "label": "Швеллер гнутый неравнополочный",
+  "python": "channel_bent_unequal",
+  "extra": [
+    "b1"
+  ],
+  "equal_axes": false,
+  "uniform": true,
+  "inner_radius": false
+}

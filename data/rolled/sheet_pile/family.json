@@ -1,0 +1,24 @@
+{
+  "variant": "SheetPile",
+  "order": 12,
+  "label": "Шпунт Ларсена",
+  "python": "sheet_pile",
+  "extra": [
+    "crown",
+    "base",
+    "pitch",
+    "lock_width",
+    "lock_height",
+    "nose",
+    "offset",
+    "r1",
+    "r2",
+    "r3",
+    "r4",
+    "r5",
+    "r6"
+  ],
+  "equal_axes": false,
+  "uniform": false,
+  "inner_radius": false
+}

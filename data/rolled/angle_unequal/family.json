@@ -1,0 +1,10 @@
+{
+  "variant": "Unequal",
+  "order": 4,
+  "label": "Уголок неравнополочный",
+  "python": "angle_u",
+  "extra": [],
+  "equal_axes": false,
+  "uniform": true,
+  "inner_radius": false
+}

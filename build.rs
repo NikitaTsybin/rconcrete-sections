@@ -13,6 +13,7 @@ use std::{
 struct Manifest {
     id: String,
     family: String,
+    form: String,
     standard_id: String,
     standard: String,
     title: String,
@@ -74,34 +75,199 @@ fn dataset(data: &mut String, id: &str, folder: &str) {
     writeln!(data,"Dataset {{ id: {id:?}, folder: {folder:?}, #[cfg(feature=\"precomputed\")] results: {results} }},").unwrap();
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FamilySpec {
+    variant: String,
+    label: String,
+    python: String,
+    order: u32,
+    extra: Vec<String>,
+    equal_axes: bool,
+    uniform: bool,
+    inner_radius: bool,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Passport {
+    id: String,
+    label: String,
+    open: bool,
+    centered: [bool; 2],
+    parameters: Vec<Parameter>,
+    note: String,
+    template: Option<TemplateInfo>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TemplateInfo {
+    source: String,
+    order: u32,
+    optional: Vec<String>,
+}
+#[derive(Deserialize)]
+struct Verified {
+    signatures: std::collections::BTreeMap<String, String>,
+    catalogs: std::collections::BTreeMap<String, String>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Parameter {
+    id: String,
+    label: String,
+    unit: String,
+}
+fn read<T: serde::de::DeserializeOwned>(p: &str) -> T {
+    serde_json::from_slice(&fs::read(p).unwrap_or_else(|e| panic!("{p}: {e}")))
+        .unwrap_or_else(|e| panic!("{p}: {e}"))
+}
+fn forms(out: &Path) -> std::collections::BTreeMap<String, Passport> {
+    let mut entries = std::collections::BTreeMap::new();
+    let mut templates = Vec::new();
+    let verified: Verified = read("data/forms/verified-v1.json");
+    let mut reg = format!("pub static FORMS:[Form;{}]=[\n", folders("forms").len());
+    for id in folders("forms") {
+        let path = format!("data/forms/{id}");
+        let m: Passport = read(&format!("{path}/form.json"));
+        assert_eq!(id, m.id);
+        let mut params = String::new();
+        let mut ids = BTreeSet::new();
+        for p in &m.parameters {
+            assert!(
+                p.id.starts_with(|c: char| c.is_ascii_alphabetic())
+                    && p.id.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
+                    && ids.insert(p.id.clone())
+                    && !p.label.is_empty()
+                    && matches!(p.unit.as_str(), "mm" | "%"),
+                "{path}"
+            );
+            writeln!(
+                params,
+                "Parameter{{id:{:?},label:{:?},unit:{:?}}},",
+                p.id, p.label, p.unit
+            )
+            .unwrap();
+        }
+        let src = fs::read_to_string(format!("{path}/geometry.rcs"))
+            .unwrap()
+            .replace("\r\n", "\n");
+        // The catalogue keeps source coordinates for both contours and cached
+        // mechanical centres. The final placement directive only moves drawings.
+        let signature = src
+            .strip_suffix("\\centroid{auto}\n")
+            .unwrap_or(&src)
+            .bytes()
+            .chain([u8::from(m.open)])
+            .fold(0xcbf29ce484222325u64, |h, b| {
+                (h ^ b as u64).wrapping_mul(0x100000001b3)
+            });
+        if let Some(t) = &m.template {
+            assert!(matches!(t.source.as_str(), "standard" | "parametric"));
+            assert!(
+                Path::new(&format!("data/{}/{id}/geometry.json", t.source)).is_file(),
+                "{path}"
+            );
+            let required = m
+                .parameters
+                .iter()
+                .filter(|p| !t.optional.contains(&p.id))
+                .map(|p| p.id.as_str())
+                .collect::<Vec<_>>();
+            assert_eq!(
+                required
+                    .iter()
+                    .copied()
+                    .chain(t.optional.iter().map(String::as_str))
+                    .collect::<Vec<_>>(),
+                m.parameters
+                    .iter()
+                    .map(|p| p.id.as_str())
+                    .collect::<Vec<_>>(),
+                "{path}: optional dimensions must be last"
+            );
+            templates.push((
+                t.order,
+                format!(
+                    "Template{{source:{:?},key:{id:?},label:{:?},required:&{:?},optional:&{:?}}},",
+                    t.source, m.label, required, t.optional
+                ),
+            ));
+        }
+        let legacy = verified.signatures.get(&id) == Some(&format!("{signature:016x}"));
+        let legacy_catalogs = verified
+            .catalogs
+            .iter()
+            .filter(|(_, key)| **key == id)
+            .map(|(k, _)| k)
+            .collect::<Vec<_>>();
+        writeln!(reg,"Form{{id:{id:?},label:{:?},open:{},centered:{:?},parameters:&[{params}],source:{src:?},note:{:?},signature:{signature},legacy:{legacy},legacy_catalogs:&{legacy_catalogs:?},compiled:OnceLock::new()}},",m.label,m.open,m.centered,m.note).unwrap();
+        entries.insert(id, m);
+    }
+    templates.sort();
+    let rows = templates.into_iter().map(|(_, v)| v).collect::<String>();
+    fs::write(
+        out.join("templates.rs"),
+        format!("pub const TEMPLATES:&[Template]=&[{rows}];"),
+    )
+    .unwrap();
+    fs::write(out.join("forms.rs"), reg + "];").unwrap();
+    entries
+}
+fn registry(out: &Path) -> Vec<(String, FamilySpec)> {
+    let mut entries: Vec<(String, FamilySpec)> = folders("rolled")
+        .into_iter()
+        .map(|dir| {
+            let spec = read(&format!("data/rolled/{dir}/family.json"));
+            (dir, spec)
+        })
+        .collect();
+    entries.sort_by_key(|(_, m)| m.order);
+    let mut variants = BTreeSet::new();
+    let mut codes = BTreeSet::new();
+    let mut content = String::new();
+    let mut info = String::new();
+    for (id, m) in &entries {
+        let v = &m.variant;
+        assert!(
+            v.starts_with(|c: char| c.is_ascii_uppercase())
+                && v.bytes().all(|b| b.is_ascii_alphanumeric())
+                && variants.insert(v),
+            "{id}"
+        );
+        assert!(
+            slug(&m.python) && codes.insert(&m.python) && !m.label.trim().is_empty(),
+            "{id}"
+        );
+        let mut keys = BTreeSet::new();
+        for k in &m.extra {
+            assert!(
+                slug(k)
+                    && !["d", "b", "h", "s", "t", "i_pct", "r", "series_id", "name"]
+                        .contains(&k.as_str())
+                    && keys.insert(k),
+                "{id}"
+            );
+        }
+        write!(content, "{v},").unwrap();
+        writeln!(info,"FamilyInfo{{label:{:?},python:{:?},extra:&{:?},equal_axes:{},uniform:{},inner_radius:{}}},",m.label,m.python,m.extra,m.equal_axes,m.uniform,m.inner_radius).unwrap();
+    }
+    fs::write(out.join("families.rs"),format!(
+        "#[derive(Clone,Copy,PartialEq,Debug,serde::Serialize,serde::Deserialize)] pub enum Family{{{content}}}
+        use Family::*;
+        const INFO:&[FamilyInfo]=&[{info}];
+        impl Family{{pub const ALL:[Self;{}]=[{content}];}}",entries.len())).unwrap();
+    entries
+}
+
 fn main() {
     println!("cargo:rerun-if-changed=data");
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let mut reg = String::from("pub static CATALOGS: &[Catalog] = &[\n");
     let mut data = String::from("pub static DATASETS: &[Dataset] = &[\n");
     let mut ids = BTreeSet::new();
-    // Порядок семейств в API и просмотрщике.
-    let families = [
-        ("ibeam", "Beam"),
-        ("channel", "Channel"),
-        ("angle_equal", "Equal"),
-        ("angle_unequal", "Unequal"),
-        ("tube_square", "Square"),
-        ("tube_rectangular", "Rect"),
-        ("tube_round", "Round"),
-        ("channel_bent", "BentChannel"),
-        ("channel_bent_unequal", "BentUnequalChannel"),
-        ("angle_bent_equal", "BentEqual"),
-        ("angle_bent_unequal", "BentUnequal"),
-        ("sheet_pile", "SheetPile"),
-    ];
-    for dir in folders("rolled") {
-        assert!(
-            families.iter().any(|(f, _)| *f == dir),
-            "Unknown rolled family {dir}"
-        );
-    }
-    for (family, variant) in families {
+    let forms = forms(&out);
+    for (family, spec) in registry(&out) {
+        let variant = &spec.variant;
         let mut primary = 0;
         let mut names = BTreeSet::new();
         for sid in folders(&format!("rolled/{family}")) {
@@ -111,6 +277,19 @@ fn main() {
                 serde_json::from_slice(&fs::read(&path).unwrap_or_else(|e| panic!("{path}: {e}")))
                     .unwrap_or_else(|e| panic!("{path}: {e}"));
             assert_eq!(m.family, family, "{path}");
+            let form = forms
+                .get(&m.form)
+                .unwrap_or_else(|| panic!("Unknown form in {path}"));
+            for p in &form.parameters {
+                assert!(
+                    matches!(
+                        p.id.as_str(),
+                        "d" | "b" | "h" | "s" | "t" | "R" | "r" | "i_pct"
+                    ) || spec.extra.contains(&p.id),
+                    "Missing {} in {path}",
+                    p.id
+                );
+            }
             assert_eq!(m.standard_id, sid, "{path}");
             assert_eq!(m.units, "mm", "{path}");
             assert!(
@@ -142,8 +321,8 @@ fn main() {
                 });
                 writeln!(classes,"Subclass {{family:{variant},catalog_id:{:?},code:{:?},label:{:?},slope_pct:{slope:?}}},",m.id,c.code,c.label).unwrap();
             }
-            writeln!(reg,"catalog!({:?},{variant},{sid:?},{:?},{:?},{:?},{:?},{:?},{:?},{:?},{},&[{classes}]),",
-                m.id,m.standard,m.title,m.revision,m.table,m.source,m.source_table,format!("{folder}/geometry.tsv"),m.primary).unwrap();
+            writeln!(reg,"catalog!({:?},{variant},{:?},{sid:?},{:?},{:?},{:?},{:?},{:?},{:?},{:?},{},&[{classes}]),",
+                m.id,m.form,m.standard,m.title,m.revision,m.table,m.source,m.source_table,format!("{folder}/geometry.tsv"),m.primary).unwrap();
             dataset(&mut data, &m.id, &folder);
         }
         assert_eq!(primary, 1, "Expected one primary catalogue for {family}");

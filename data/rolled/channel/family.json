@@ -1,0 +1,10 @@
+{
+  "variant": "Channel",
+  "order": 2,
+  "label": "Швеллер",
+  "python": "channel",
+  "extra": [],
+  "equal_axes": false,
+  "uniform": false,
+  "inner_radius": false
+}

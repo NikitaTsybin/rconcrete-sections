@@ -1,0 +1,16 @@
+\parameters{d,t}
+\require{d>0}
+\set{x}{d/2}
+\begin{outline}
+    \circle{0}{0}{x}
+\end{outline}
+\require{t>0 && t<x}
+\begin{hole}
+    \circle{0}{0}{x-t}
+\end{hole}
+
+\begin{dimensions}
+    \dimension[above]{-x}{0}{x}{0}{d}
+    \dimension[below]{x-t}{0}{x}{0}{t}
+\end{dimensions}
+\centroid{auto}

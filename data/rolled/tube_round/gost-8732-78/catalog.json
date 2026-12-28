@@ -1,6 +1,7 @@
 {
   "id": "gost-8732-78-tube-round",
   "family": "tube_round",
+  "form": "annulus",
   "standard_id": "gost-8732-78",
   "standard": "ГОСТ 8732-78",
   "title": "Трубы бесшовные горячедеформированные",

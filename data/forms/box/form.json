@@ -1,0 +1,39 @@
+{
+  "id": "box",
+  "label": "Коробчатое сечение",
+  "open": false,
+  "centered": [
+    true,
+    true
+  ],
+  "parameters": [
+    {
+      "id": "b",
+      "label": "Ширина",
+      "unit": "mm"
+    },
+    {
+      "id": "h",
+      "label": "Высота",
+      "unit": "mm"
+    },
+    {
+      "id": "t",
+      "label": "Толщина полки или стенки",
+      "unit": "mm"
+    },
+    {
+      "id": "R",
+      "label": "Основной радиус",
+      "unit": "mm"
+    }
+  ],
+  "note": "",
+  "template": {
+    "source": "parametric",
+    "order": 10,
+    "optional": [
+      "R"
+    ]
+  }
+}

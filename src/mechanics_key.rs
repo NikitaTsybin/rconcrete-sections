@@ -1,7 +1,7 @@
 //! Связь между каталогом и вынесенными из него результатами.
 use crate::{
     rolled::{Profile, Representation},
-    Parametric, Shape, Standard,
+    Shape,
 };
 
 /// Ориентир числа треугольников мелкой сетки для расчёта каталога.
@@ -20,6 +20,17 @@ pub struct MechanicsKey {
 }
 
 impl MechanicsKey {
+    // v1 is reusable only for the original document-to-form bindings and
+    // the geometry programs verified against the pre-migration snapshot.
+    fn checked(mut self, spec: &crate::rcs::Form) -> Self {
+        if !spec.legacy
+            || (!matches!(self.catalog.as_str(), "standard" | "parametric")
+                && !spec.legacy_catalogs.contains(&self.catalog.as_str()))
+        {
+            self.geometry = format!("rcs-{}-{:016x}-{}", spec.id, spec.signature, self.geometry);
+        }
+        self
+    }
     fn new(catalog: &str, profile: &str, form: Representation, dims: &[f64]) -> Self {
         // Контроль изменений размеров (FNV-1a). Единицы мм, уклон в процентах.
         let mut h = 0xcbf29ce484222325u64;
@@ -48,59 +59,20 @@ impl Profile {
             self.h, self.b, self.s, self.t, self.root, self.toe, self.slope,
         ];
         dims.extend(self.extra.values().copied());
-        Some(MechanicsKey::new(
-            self.catalog()?.id,
-            &self.name,
-            form,
-            &dims,
-        ))
+        Some(
+            MechanicsKey::new(self.catalog()?.id, &self.name, form, &dims)
+                .checked(self.form().ok()?),
+        )
     }
 }
-
 impl Shape {
     pub fn mechanics_key(&self, form: Representation) -> Option<MechanicsKey> {
-        let basic = |key, values: &[f64]| MechanicsKey::new("standard", key, form, values);
-        let param = |key, values: &[f64]| MechanicsKey::new("parametric", key, form, values);
-        Some(match self {
-            Shape::Rolled(p) => return p.mechanics_key(form),
-            Shape::Standard(x) => match *x {
-                Standard::Rectangle { b, h } => basic("rectangle", &[b, h]),
-                Standard::Ellipse { b, h } => basic("ellipse", &[b, h]),
-                Standard::Triangle { b, h } => basic("triangle", &[b, h]),
-                Standard::Circle { d } => basic("circle", &[d]),
-                Standard::Annulus { d, t } => basic("annulus", &[d, t]),
-            },
-            Shape::Parametric(x) => match *x {
-                Parametric::IBeam {
-                    b,
-                    h,
-                    s,
-                    t,
-                    root,
-                    toe,
-                    slope,
-                } => param("ibeam", &[b, h, s, t, root, toe, slope]),
-                Parametric::Channel {
-                    b,
-                    h,
-                    s,
-                    t,
-                    root,
-                    toe,
-                    slope,
-                } => param("channel", &[b, h, s, t, root, toe, slope]),
-                Parametric::Tee {
-                    b,
-                    h,
-                    s,
-                    t,
-                    root,
-                    toe,
-                } => param("tee", &[b, h, s, t, root, toe]),
-                Parametric::Angle { b, h, t, root, toe } => param("angle", &[b, h, t, root, toe]),
-                Parametric::Box { b, h, t, root } => param("box", &[b, h, t, root]),
-            },
-        })
+        if let Shape::Rolled(p) = self {
+            return p.mechanics_key(form);
+        }
+        let (key, args) = self.arguments().ok()?;
+        let source = crate::TEMPLATES.iter().find(|t| t.key == key)?.source;
+        Some(MechanicsKey::new(source, key, form, &args).checked(self.form().ok()?))
     }
 }
 

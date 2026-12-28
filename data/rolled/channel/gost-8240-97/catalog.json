@@ -1,6 +1,7 @@
 {
   "id": "gost-8240-97-channel",
   "family": "channel",
+  "form": "channel",
   "standard_id": "gost-8240-97",
   "standard": "ГОСТ 8240-97",
   "title": "Швеллеры",

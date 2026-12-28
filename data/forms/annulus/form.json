@@ -1,0 +1,27 @@
+{
+  "id": "annulus",
+  "label": "Кольцо",
+  "open": false,
+  "centered": [
+    true,
+    true
+  ],
+  "parameters": [
+    {
+      "id": "d",
+      "label": "Диаметр",
+      "unit": "mm"
+    },
+    {
+      "id": "t",
+      "label": "Толщина полки или стенки",
+      "unit": "mm"
+    }
+  ],
+  "note": "",
+  "template": {
+    "source": "standard",
+    "order": 3,
+    "optional": []
+  }
+}

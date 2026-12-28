@@ -1,0 +1,10 @@
+{
+  "variant": "BentEqual",
+  "order": 10,
+  "label": "Уголок гнутый равнополочный",
+  "python": "angle_bent_equal",
+  "extra": [],
+  "equal_axes": true,
+  "uniform": true,
+  "inner_radius": false
+}

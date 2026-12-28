@@ -1,0 +1,28 @@
+\parameters{b,h,t,R,r}
+\require{b>0 && h>0}
+\set{x}{b/2}
+\set{y}{h/2}
+\require{t>0 && t<min(b,h) && R>=0 && r>=0}
+\set{root}{R*(1-simple)}
+\set{toe}{r*(1-simple)}
+\begin{outline}
+    \moveto{-x}{-y}
+    \lineto{x}{-y}
+    \lineto[fillet=toe]{x}{-y+t}
+    \lineto[fillet=root]{-x+t}{-y+t}
+    \lineto[fillet=toe]{-x+t}{y}
+    \lineto{-x}{y}
+    \closepath
+\end{outline}
+
+\begin{simplified}
+    \rectangle{-x}{t-y}{t-x}{y}
+    \rectangle{-x}{-y}{t-x}{t-y}
+    \rectangle{t-x}{-y}{x}{t-y}
+\end{simplified}
+
+\begin{dimensions}
+    \dimension[above]{-x}{y}{x}{y}{b}
+    \dimension[left]{-x}{-y}{-x}{y}{h}
+\end{dimensions}
+\centroid{auto}

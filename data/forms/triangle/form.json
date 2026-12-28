@@ -1,0 +1,27 @@
+{
+  "id": "triangle",
+  "label": "Равнобедренный треугольник",
+  "open": false,
+  "centered": [
+    true,
+    false
+  ],
+  "parameters": [
+    {
+      "id": "b",
+      "label": "Ширина",
+      "unit": "mm"
+    },
+    {
+      "id": "h",
+      "label": "Высота",
+      "unit": "mm"
+    }
+  ],
+  "note": "",
+  "template": {
+    "source": "standard",
+    "order": 5,
+    "optional": []
+  }
+}

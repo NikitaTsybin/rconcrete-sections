@@ -1,0 +1,10 @@
+{
+  "variant": "Square",
+  "order": 5,
+  "label": "Труба квадратная",
+  "python": "square",
+  "extra": [],
+  "equal_axes": true,
+  "uniform": true,
+  "inner_radius": true
+}

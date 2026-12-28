@@ -1,0 +1,11 @@
+\parameters{d}
+\require{d>0}
+\set{x}{d/2}
+\begin{outline}
+    \circle{0}{0}{x}
+\end{outline}
+
+\begin{dimensions}
+    \dimension[above]{-x}{0}{x}{0}{d}
+\end{dimensions}
+\centroid{auto}

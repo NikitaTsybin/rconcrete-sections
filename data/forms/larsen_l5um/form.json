@@ -1,0 +1,107 @@
+{
+  "id": "larsen_l5um",
+  "label": "Шпунт Ларсена Л5-УМ",
+  "open": true,
+  "centered": [
+    true,
+    false
+  ],
+  "parameters": [
+    {
+      "id": "b",
+      "label": "Ширина",
+      "unit": "mm"
+    },
+    {
+      "id": "h",
+      "label": "Высота",
+      "unit": "mm"
+    },
+    {
+      "id": "s",
+      "label": "Толщина стенки",
+      "unit": "mm"
+    },
+    {
+      "id": "t",
+      "label": "Толщина полки или стенки",
+      "unit": "mm"
+    },
+    {
+      "id": "R",
+      "label": "Основной радиус",
+      "unit": "mm"
+    },
+    {
+      "id": "r",
+      "label": "Радиус носка",
+      "unit": "mm"
+    },
+    {
+      "id": "crown",
+      "label": "Ширина по верху",
+      "unit": "mm"
+    },
+    {
+      "id": "base",
+      "label": "Ширина по низу",
+      "unit": "mm"
+    },
+    {
+      "id": "pitch",
+      "label": "Шаг",
+      "unit": "mm"
+    },
+    {
+      "id": "lock_width",
+      "label": "Ширина замка",
+      "unit": "mm"
+    },
+    {
+      "id": "lock_height",
+      "label": "Высота замка",
+      "unit": "mm"
+    },
+    {
+      "id": "nose",
+      "label": "Выступ",
+      "unit": "mm"
+    },
+    {
+      "id": "offset",
+      "label": "Отступ",
+      "unit": "mm"
+    },
+    {
+      "id": "r1",
+      "label": "Радиус замка r1",
+      "unit": "mm"
+    },
+    {
+      "id": "r2",
+      "label": "Радиус замка r2",
+      "unit": "mm"
+    },
+    {
+      "id": "r3",
+      "label": "Радиус замка r3",
+      "unit": "mm"
+    },
+    {
+      "id": "r4",
+      "label": "Радиус замка r4",
+      "unit": "mm"
+    },
+    {
+      "id": "r5",
+      "label": "Радиус замка r5",
+      "unit": "mm"
+    },
+    {
+      "id": "r6",
+      "label": "Радиус замка r6",
+      "unit": "mm"
+    }
+  ],
+  "note": "Одиночный шпунт с замками. Радиус R₄ принят 20 мм в пределах 10–24 мм по чертежу ЕВРАЗ."
+}

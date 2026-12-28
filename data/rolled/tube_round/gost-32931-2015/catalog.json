@@ -1,6 +1,7 @@
 {
   "id": "gost-32931-2015-tube-round",
   "family": "tube_round",
+  "form": "annulus",
   "standard_id": "gost-32931-2015",
   "standard": "ГОСТ 32931-2015",
   "title": "Круглые трубы",

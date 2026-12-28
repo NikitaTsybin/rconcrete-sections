@@ -1,0 +1,22 @@
+{
+  "id": "circle",
+  "label": "Круг",
+  "open": false,
+  "centered": [
+    true,
+    true
+  ],
+  "parameters": [
+    {
+      "id": "d",
+      "label": "Диаметр",
+      "unit": "mm"
+    }
+  ],
+  "note": "",
+  "template": {
+    "source": "standard",
+    "order": 2,
+    "optional": []
+  }
+}

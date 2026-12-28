@@ -13,20 +13,7 @@ type Sample = (f64, Option<f64>, usize, usize, f64, f64, Pair);
 type TorsionData = (&'static str, Sample, Option<Sample>);
 
 fn key(f: Family) -> &'static str {
-    match f {
-        Family::Beam => "ibeam",
-        Family::Channel => "channel",
-        Family::Equal => "angle",
-        Family::Unequal => "angle_u",
-        Family::Square => "square",
-        Family::Rect => "box",
-        Family::Round => "round",
-        Family::BentChannel => "channel_bent",
-        Family::BentUnequalChannel => "channel_bent_unequal",
-        Family::BentEqual => "angle_bent_equal",
-        Family::BentUnequal => "angle_bent_unequal",
-        Family::SheetPile => "sheet_pile",
-    }
+    f.python_key()
 }
 fn family(s: &str) -> PyResult<Family> {
     Family::ALL

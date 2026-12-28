@@ -1,0 +1,10 @@
+{
+  "variant": "Round",
+  "order": 7,
+  "label": "Труба круглая",
+  "python": "round",
+  "extra": [],
+  "equal_axes": true,
+  "uniform": true,
+  "inner_radius": false
+}

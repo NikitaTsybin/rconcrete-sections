@@ -1,0 +1,32 @@
+{
+  "id": "bent_channel",
+  "label": "Швеллер гнутый равнополочный",
+  "open": true,
+  "centered": [
+    false,
+    true
+  ],
+  "parameters": [
+    {
+      "id": "b",
+      "label": "Ширина",
+      "unit": "mm"
+    },
+    {
+      "id": "h",
+      "label": "Высота",
+      "unit": "mm"
+    },
+    {
+      "id": "t",
+      "label": "Толщина полки или стенки",
+      "unit": "mm"
+    },
+    {
+      "id": "R",
+      "label": "Основной радиус",
+      "unit": "mm"
+    }
+  ],
+  "note": ""
+}

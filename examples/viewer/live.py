@@ -11,6 +11,7 @@ import webbrowser
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATE = ROOT / "examples/viewer.html.in"
 DATA = ROOT / "data"
+WASM = Path(__file__).with_name("rcs.wasm.b64")
 
 
 def build():
@@ -30,8 +31,12 @@ def build():
 def revision(manifests_only=False):
     digest = sha256()
     paths = sorted(DATA.glob("rolled/*/*/catalog.json"))
+    paths += sorted(DATA.glob("rolled/*/family.json"))
+    paths += sorted(DATA.glob("forms/*/geometry.rcs"))
+    paths += sorted(DATA.glob("forms/*/form.json"))
+    paths.append(DATA / "forms/verified-v1.json")
     if not manifests_only:
-        paths += [TEMPLATE, *sorted(DATA.rglob("geometry.*")),
+        paths += [TEMPLATE, WASM, *sorted(DATA.rglob("geometry.*")),
                   *sorted(DATA.rglob("calculation.json")), *sorted(DATA.rglob("calculated.jsonl"))]
     for path in paths:
         digest.update(path.relative_to(ROOT).as_posix().encode())
@@ -71,7 +76,7 @@ class Viewer(ThreadingHTTPServer):
                 raise ValueError("Неверный шаблон просмотрщика")
             page = template.replace(b"const liveVersion=null;",
                                     b'const liveVersion="' + version.encode() + b'";')
-            self.page = page.replace(b"__CATALOGUE__", result.stdout.strip())
+            self.page = page.replace(b"__RCS_WASM__", WASM.read_bytes()).replace(b"__CATALOGUE__", result.stdout.strip())
             self.version = version
             return self.page
 

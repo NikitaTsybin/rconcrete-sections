@@ -1,0 +1,37 @@
+\parameters{b,h,s,t,R,r,crown,base,pitch,lock_width,lock_height,nose,offset,r1,r2,r3,r4,r5,r6}
+\require{b>0 && h>0}
+\set{x}{b/2}
+\set{y}{h/2}
+\require{simple==0}
+\set{C}{crown/2}
+\set{B}{base/2}
+\set{delta}{B-C}
+\require{s>0 && s<h && t>0 && t<h && delta>0 && B<x && s<lock_height && lock_height<h-t}
+\require{pitch>0 && offset>0 && nose>0 && lock_width>0}
+% Стенка постоянной толщины по нормали.
+\set{k}{(h*delta+s*sqrt(h*h+delta*delta-s*s))/(h*h-s*s)}
+\begin{outline}
+    \moveto[fillet=R]{-(C)}{(h)-y}
+    \lineto[fillet=r1]{-(C+k*(h-s))}{(s)-y}
+    \lineto[fillet=r2]{-(x-offset)}{(s)-y}
+    \lineto[fillet=r3]{-(x-nose)}{(lock_height)-y}
+    \lineto[fillet=r4]{-(x)}{(lock_height)-y}
+    \lineto[fillet=r5]{-(x)}{(0)-y}
+    \lineto[fillet=r6]{-(x-lock_width)}{(0)-y}
+    \lineto[fillet=r]{-(B-k*(h-t))}{(h-t)-y}
+    \lineto[fillet=r]{(B-k*(h-t))}{(h-t)-y}
+    \lineto[fillet=r6]{(x-lock_width)}{(0)-y}
+    \lineto[fillet=r5]{(x)}{(0)-y}
+    \lineto[fillet=r4]{(x)}{(lock_height)-y}
+    \lineto[fillet=r3]{(x-nose)}{(lock_height)-y}
+    \lineto[fillet=r2]{(x-offset)}{(s)-y}
+    \lineto[fillet=r1]{(C+k*(h-s))}{(s)-y}
+    \lineto[fillet=R]{(C)}{(h)-y}
+    \closepath
+\end{outline}
+
+\begin{dimensions}
+    \dimension[above]{-x}{y}{x}{y}{b}
+    \dimension[left]{-x}{-y}{-x}{y}{h}
+\end{dimensions}
+\centroid{auto}

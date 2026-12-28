@@ -1,0 +1,27 @@
+{
+  "id": "ellipse",
+  "label": "Эллипс",
+  "open": false,
+  "centered": [
+    true,
+    true
+  ],
+  "parameters": [
+    {
+      "id": "b",
+      "label": "Ширина",
+      "unit": "mm"
+    },
+    {
+      "id": "h",
+      "label": "Высота",
+      "unit": "mm"
+    }
+  ],
+  "note": "",
+  "template": {
+    "source": "standard",
+    "order": 4,
+    "optional": []
+  }
+}

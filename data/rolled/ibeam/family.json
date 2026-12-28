@@ -1,0 +1,10 @@
+{
+  "variant": "Beam",
+  "order": 1,
+  "label": "Двутавр",
+  "python": "ibeam",
+  "extra": [],
+  "equal_axes": false,
+  "uniform": false,
+  "inner_radius": false
+}

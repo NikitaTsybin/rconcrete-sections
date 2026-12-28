@@ -1,0 +1,10 @@
+{
+  "variant": "Equal",
+  "order": 3,
+  "label": "Уголок равнополочный",
+  "python": "angle",
+  "extra": [],
+  "equal_axes": true,
+  "uniform": true,
+  "inner_radius": false
+}

@@ -1,0 +1,16 @@
+\parameters{b,h}
+\require{b>0 && h>0}
+\set{x}{b/2}
+\set{y}{h/2}
+\begin{outline}
+    \moveto{-x}{-y}
+    \lineto{x}{-y}
+    \lineto{0}{y}
+    \closepath
+\end{outline}
+
+\begin{dimensions}
+    \dimension[above]{-x}{y}{x}{y}{b}
+    \dimension[left]{-x}{-y}{-x}{y}{h}
+\end{dimensions}
+\centroid{auto}

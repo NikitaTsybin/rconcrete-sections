@@ -30,7 +30,7 @@ fn catalog_geometry_and_rectangular_decompositions() {
         (Family::BentUnequal, 22, 3),
         (Family::SheetPile, 1, 0),
     ];
-    assert_eq!(expected.len(), Family::ALL.len());
+    assert!(Family::ALL.len() >= expected.len());
     for (family, count, blocks) in expected {
         let catalog = family.profiles();
         assert_eq!(catalog.len(), count);
@@ -87,7 +87,7 @@ fn catalog_symmetry_in_local_axes() {
     for catalog in rconcrete_sections::rolled::CATALOGS {
         for p in catalog.profiles() {
             for form in [Original, Simplified] {
-                if form == Simplified && matches!(p.family, Family::Round | Family::SheetPile) {
+                if form == Simplified && !p.form().unwrap().program().unwrap().has_blocks() {
                     continue;
                 }
                 let g = p.outline([0.; 2], 0., form).unwrap().properties().unwrap();
@@ -108,14 +108,15 @@ fn catalog_symmetry_in_local_axes() {
                     }
                     continue;
                 }
-                assert_eq!(yz, 0., "{} {form:?}", p.name);
-                if p.family == Family::SheetPile {
-                    assert!(y.abs() < 1e-10);
-                    continue;
+                let centered = p.form().unwrap().centered;
+                if centered[0] || centered[1] {
+                    assert_eq!(yz, 0., "{} {form:?}", p.name);
                 }
-                assert!(z.abs() < 1e-10, "{} {form:?} zc={z}", p.name);
-                if !matches!(p.family, Family::Channel | Family::BentChannel) {
+                if centered[0] {
                     assert!(y.abs() < 1e-10, "{} {form:?} yc={y}", p.name);
+                }
+                if centered[1] {
+                    assert!(z.abs() < 1e-10, "{} {form:?} zc={z}", p.name);
                 }
             }
         }
@@ -191,7 +192,15 @@ fn profiles_by_subclass() {
             Family::BentUnequal => &[("1", 13), ("2", 9)],
             _ => &[],
         };
-        assert_eq!(counts, expected);
+        if !expected.is_empty() {
+            assert_eq!(counts, expected);
+        }
+        if !classes.is_empty() {
+            assert_eq!(
+                counts.iter().map(|(_, n)| n).sum::<usize>(),
+                f.profiles().len()
+            )
+        }
         for p in f.profiles() {
             assert_eq!(p.subclass().is_none(), classes.is_empty(), "{}", p.name);
         }

@@ -1,0 +1,56 @@
+{
+  "id": "channel",
+  "label": "Швеллер",
+  "open": true,
+  "centered": [
+    false,
+    true
+  ],
+  "parameters": [
+    {
+      "id": "b",
+      "label": "Ширина",
+      "unit": "mm"
+    },
+    {
+      "id": "h",
+      "label": "Высота",
+      "unit": "mm"
+    },
+    {
+      "id": "s",
+      "label": "Толщина стенки",
+      "unit": "mm"
+    },
+    {
+      "id": "t",
+      "label": "Толщина полки или стенки",
+      "unit": "mm"
+    },
+    {
+      "id": "R",
+      "label": "Основной радиус",
+      "unit": "mm"
+    },
+    {
+      "id": "r",
+      "label": "Радиус носка",
+      "unit": "mm"
+    },
+    {
+      "id": "i_pct",
+      "label": "Уклон полок",
+      "unit": "%"
+    }
+  ],
+  "note": "",
+  "template": {
+    "source": "parametric",
+    "order": 7,
+    "optional": [
+      "R",
+      "r",
+      "i_pct"
+    ]
+  }
+}

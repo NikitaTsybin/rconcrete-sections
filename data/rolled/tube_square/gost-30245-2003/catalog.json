@@ -1,6 +1,7 @@
 {
   "id": "gost-30245-2003-square",
   "family": "tube_square",
+  "form": "box",
   "standard_id": "gost-30245-2003",
   "standard": "ГОСТ 30245-2003",
   "title": "Квадратные трубы",

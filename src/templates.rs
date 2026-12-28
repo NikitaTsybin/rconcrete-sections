@@ -12,70 +12,7 @@ pub struct Template {
     pub optional: &'static [&'static str],
 }
 
-const fn entry(
-    source: &'static str,
-    key: &'static str,
-    label: &'static str,
-    required: &'static [&'static str],
-    optional: &'static [&'static str],
-) -> Template {
-    Template {
-        source,
-        key,
-        label,
-        required,
-        optional,
-    }
-}
-
-pub const TEMPLATES: &[Template] = &[
-    entry("standard", "rectangle", "Прямоугольник", &["b", "h"], &[]),
-    entry("standard", "circle", "Круг", &["d"], &[]),
-    entry("standard", "annulus", "Кольцо", &["d", "t"], &[]),
-    entry("standard", "ellipse", "Эллипс", &["b", "h"], &[]),
-    entry(
-        "standard",
-        "triangle",
-        "Равнобедренный треугольник",
-        &["b", "h"],
-        &[],
-    ),
-    entry(
-        "parametric",
-        "ibeam",
-        "Двутавр",
-        &["b", "h", "s", "t"],
-        &["R", "r", "i_pct"],
-    ),
-    entry(
-        "parametric",
-        "channel",
-        "Швеллер",
-        &["b", "h", "s", "t"],
-        &["R", "r", "i_pct"],
-    ),
-    entry(
-        "parametric",
-        "tee",
-        "Тавр",
-        &["b", "h", "s", "t"],
-        &["R", "r"],
-    ),
-    entry(
-        "parametric",
-        "angle",
-        "Уголок",
-        &["b", "h", "t"],
-        &["R", "r"],
-    ),
-    entry(
-        "parametric",
-        "box",
-        "Коробчатое сечение",
-        &["b", "h", "t"],
-        &["R"],
-    ),
-];
+include!(concat!(env!("OUT_DIR"), "/templates.rs"));
 
 impl Shape {
     pub fn from_dimensions(kind: &str, mut dims: BTreeMap<String, f64>) -> Result<Self> {
@@ -145,7 +82,15 @@ impl Shape {
                 t: take("t")?,
                 root: take("R")?,
             }),
-            _ => return Err(format!("Неизвестный тип {kind}")),
+            _ => Shape::Defined {
+                key: spec.key,
+                values: spec
+                    .required
+                    .iter()
+                    .chain(spec.optional)
+                    .map(|name| take(name))
+                    .collect::<Result<_>>()?,
+            },
         };
         if let Some(key) = dims.keys().next() {
             return Err(format!("Лишний параметр {key}"));

@@ -6,6 +6,7 @@ pub use precomputed::Precomputed;
 mod mechanics_key;
 pub use mechanics_key::{Dataset, MechanicsKey, CATALOG_ELEMENTS, CATALOG_NU, DATASETS};
 mod properties;
+pub mod rcs;
 pub mod rolled;
 mod shapes;
 mod templates;

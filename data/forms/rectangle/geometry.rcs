@@ -1,0 +1,17 @@
+\parameters{b,h}
+\require{b>0 && h>0}
+\set{x}{b/2}
+\set{y}{h/2}
+\begin{outline}
+    \rectangle{-x}{-y}{x}{y}
+\end{outline}
+
+\begin{simplified}
+    \rectangle{-x}{-y}{x}{y}
+\end{simplified}
+
+\begin{dimensions}
+    \dimension[above]{-x}{y}{x}{y}{b}
+    \dimension[left]{-x}{-y}{-x}{y}{h}
+\end{dimensions}
+\centroid{auto}

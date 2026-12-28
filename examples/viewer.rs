@@ -1,91 +1,14 @@
 //! Generate a standalone, offline snapshot of the catalogue from the Rust API.
 use rconcrete_sections::{
     rolled::{Family, Representation, CATALOGS},
-    sketch, Curve, Outline, Point, Shape, TEMPLATES,
+    Shape, TEMPLATES,
 };
 use serde_json::{json, Value};
-use std::fmt::Write;
-
-fn num(x: f64) -> String {
-    let s = format!("{x:.6}");
-    s.trim_end_matches('0').trim_end_matches('.').to_owned()
-}
-fn xy([y, z]: Point) -> String {
-    format!("{} {}", num(y), num(-z))
-}
-
-fn svg(outline: &Outline) -> Result<String, String> {
-    let mut path = String::new();
-    for ring in std::iter::once(&outline.outer).chain(&outline.holes) {
-        for (i, c) in ring.iter().enumerate() {
-            if i == 0 && matches!(c, Curve::Line(_) | Curve::Arc(_)) {
-                write!(path, "M{}", xy(c.controls()[0])).unwrap();
-            }
-            match *c {
-                Curve::Line([_, b]) => write!(path, "L{}", xy(b)).unwrap(),
-                Curve::Arc([a, b, c]) => {
-                    let g = sketch::arc_geometry(a, b, c)?;
-                    let r = num(g.radius);
-                    let large = u8::from(g.sweep.abs() > std::f64::consts::PI);
-                    let sweep = u8::from(g.sweep < 0.);
-                    write!(path, "A{r} {r} 0 {large} {sweep} {}", xy(c)).unwrap();
-                }
-                Curve::Circle([o, p]) | Curve::Ellipse([o, p, _]) => {
-                    // Explicit quadrant endpoints also fix the SVG bounds of large circles.
-                    let a = sketch::dist(o, p);
-                    let b = match *c {
-                        Curve::Ellipse([_, _, q]) => sketch::dist(o, q),
-                        _ => a,
-                    };
-                    let angle = num(-(p[1] - o[1]).atan2(p[0] - o[0]).to_degrees());
-                    let opposite = |q: Point| [2. * o[0] - q[0], 2. * o[1] - q[1]];
-                    let q = [o[0] + (p[1] - o[1]) * b / a, o[1] - (p[0] - o[0]) * b / a];
-                    write!(path, "M{}", xy(p)).unwrap();
-                    for end in [q, opposite(p), opposite(q), p] {
-                        write!(path, "A{} {} {angle} 0 1 {}", num(a), num(b), xy(end)).unwrap();
-                    }
-                }
-                Curve::Spline(..) => {
-                    return Err("Для сплайна требуется преобразование в SVG".into())
-                }
-            }
-        }
-        path.push('Z');
-    }
-    Ok(path)
-}
-
-// Local coordinates constrained to zero by reflection symmetry of the unrotated section.
-fn centered_coordinates(shape: &Shape) -> [bool; 2] {
-    use rconcrete_sections::{Parametric as P, Standard as S};
-    match shape {
-        Shape::Rolled(profile) => match profile.family {
-            Family::Beam | Family::Square | Family::Rect | Family::Round => [true, true],
-            Family::Channel | Family::BentChannel => [false, true],
-            Family::SheetPile => [true, false],
-            Family::Equal
-            | Family::Unequal
-            | Family::BentEqual
-            | Family::BentUnequal
-            | Family::BentUnequalChannel => [false, false],
-        },
-        Shape::Standard(S::Triangle { .. }) | Shape::Parametric(P::Tee { .. }) => [true, false],
-        Shape::Standard(
-            S::Rectangle { .. } | S::Circle { .. } | S::Annulus { .. } | S::Ellipse { .. },
-        )
-        | Shape::Parametric(P::IBeam { .. } | P::Box { .. }) => [true, true],
-        Shape::Parametric(P::Channel { .. }) => [false, true],
-        Shape::Parametric(P::Angle { .. }) => [false, false],
-    }
-}
+#[path = "viewer/geometry.rs"]
+mod geometry;
 
 fn view(shape: &Shape, form: Representation) -> Result<Value, String> {
-    let outline = shape.outline([0.; 2], 0., form)?;
-    let p = outline.properties()?;
-    Ok(
-        json!({"path":svg(&outline)?,"bounds":p.bounds,"c":p.centroid,"centered":centered_coordinates(shape),"a":p.area,"statics":p.statics,
-        "i":p.inertia,"r":p.radii,"w":p.moduli,"principal":p.principal,"angle":p.angle_deg}),
-    )
+    geometry::view(shape.source_drawing(form)?, shape.form()?.centered)
 }
 
 fn entry(
@@ -94,8 +17,7 @@ fn entry(
     dims: Value,
     shape: Shape,
 ) -> Result<Value, String> {
-    let mut item =
-        json!({"name":name,"dims":dims,"original":view(&shape,Representation::Original)?});
+    let mut item = json!({"name":name,"dims":dims,"form":shape.form()?.id,"original":view(&shape,Representation::Original)?});
     let parts = shape.rectangles()?;
     if parts.len() > 1 {
         item["simple"] = view(&shape, Representation::Simplified)?;
@@ -131,16 +53,16 @@ fn catalogue(jobs: &mut Vec<mechanics::Job>) -> Result<Vec<Value>, String> {
             .map_err(|e| format!("{} · {e}", catalog.file))?;
         let mut rows = Vec::new();
         for p in &profiles {
-            let mut dims = match f {
-                Family::Round => json!({"d":p.h,"t":p.t}),
-                Family::SheetPile => json!({"h":p.h,"b":p.b,"s":p.s,"t":p.t,"R":p.root,"r":p.toe}),
-                Family::Beam | Family::Channel => {
-                    json!({"h":p.h,"b":p.b,"s":p.s,"t":p.t,"R":p.root,"r":p.toe,"i_pct":p.slope})
+            let mut dims = json!({});
+            for key in ["h", "b", "s", "t", "R", "r", "i_pct", "d"]
+                .into_iter()
+                .chain(f.extra_keys().iter().copied())
+            {
+                if p.form()?.parameters.iter().any(|a| a.id == key)
+                    || (key == "r" && matches!(f, Family::Rect | Family::Square))
+                {
+                    dims[key] = json!(p.parameter(key)?);
                 }
-                _ => json!({"h":p.h,"b":p.b,"t":p.t,"R":p.root,"r":p.toe}),
-            };
-            for (key, v) in &p.extra {
-                dims[key.as_str()] = json!(v);
             }
             let mut row = entry(jobs, &p.name, dims, Shape::Rolled(p.clone()))
                 .map_err(|e| format!("{} {}: {e}", f.label(), p.name))?;
@@ -151,7 +73,7 @@ fn catalogue(jobs: &mut Vec<mechanics::Job>) -> Result<Vec<Value>, String> {
             }
             rows.push(row);
         }
-        groups.push(json!({"family":f,"label":f.label(),"standard":catalog.standard,"catalog_id":catalog.id,"standard_id":catalog.standard_id,"table":catalog.table,"source":catalog.source,"title":catalog.title,"subclasses":catalog.subclasses,"rows":rows}));
+        groups.push(json!({"note":rconcrete_sections::rcs::Form::find(catalog.form)?.note,"family":f,"label":f.label(),"standard":catalog.standard,"catalog_id":catalog.id,"standard_id":catalog.standard_id,"table":catalog.table,"source":catalog.source,"title":catalog.title,"subclasses":catalog.subclasses,"rows":rows}));
     }
     for (source, label) in [
         ("standard", "Простые фигуры"),
@@ -173,6 +95,10 @@ fn catalogue(jobs: &mut Vec<mechanics::Job>) -> Result<Vec<Value>, String> {
         }
         groups.push(json!({"label":label,"rows":rows}));
     }
+    groups[0]["templates"] = json!(rconcrete_sections::rcs::FORMS
+        .iter()
+        .map(|form| (form.id, form.source))
+        .collect::<std::collections::BTreeMap<_, _>>());
     Ok(groups)
 }
 
@@ -188,7 +114,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("{data}");
         return Ok(());
     }
-    let html = include_str!("viewer.html.in").replace("__CATALOGUE__", &data);
+    let html = include_str!("viewer.html.in")
+        .replace("__RCS_WASM__", include_str!("viewer/rcs.wasm.b64"))
+        .replace("__CATALOGUE__", &data);
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/viewer.html");
     std::fs::write(path, html)?;
     println!(
@@ -219,9 +147,18 @@ mod tests {
                     }
                     let m = &row[form]["mech"];
                     if m.is_null() {
-                        let id = g["catalog_id"]
-                            .as_str()
-                            .expect("У шаблонов должны быть готовые значения");
+                        let Some(id) = g["catalog_id"].as_str() else {
+                            let key = row["form"].as_str().unwrap();
+                            let source = TEMPLATES.iter().find(|t| t.key == key).unwrap().source;
+                            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                                .join("data")
+                                .join(source)
+                                .join(key)
+                                .join("calculated.jsonl");
+                            assert!(!path.exists(), "Пропущен результат {key}");
+                            uncached += 1;
+                            continue;
+                        };
                         let catalog = CATALOGS.iter().find(|c| c.id == id).unwrap();
                         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
                             .join("data")

@@ -1,0 +1,38 @@
+{
+  "signatures": {
+    "angle": "6ceeea4179e54e54",
+    "annulus": "2098cbf6c18a5639",
+    "bent_angle": "d86e4c2ca19e3dac",
+    "bent_channel": "fb3b90ae0417dceb",
+    "bent_channel_unequal": "70bc90c181ceb337",
+    "box": "081d64dda7eec364",
+    "channel": "17857b9c7612ed7e",
+    "circle": "214e5bb38b4f80c7",
+    "ellipse": "369cf067890c6f68",
+    "ibeam": "ee5f78a59ef62ad1",
+    "larsen_l5um": "979eaa7ed00aed40",
+    "rectangle": "2dcebec4ffeb48f1",
+    "tee": "c5efada470a4a441",
+    "triangle": "53cff5337ddf5dae"
+  },
+  "catalogs": {
+    "gost-19771-93-angle-bent-equal": "bent_angle",
+    "gost-19772-93-angle-bent-unequal": "bent_angle",
+    "gost-8509-93-equal": "angle",
+    "gost-8510-86-unequal": "angle",
+    "gost-8240-97-channel": "channel",
+    "gost-8278-83-channel-bent": "bent_channel",
+    "gost-8281-80-channel-bent-unequal": "bent_channel_unequal",
+    "gost-26020-83-ibeam": "ibeam",
+    "gost-35087-2024-beam": "ibeam",
+    "sto-aschm-20-93-ibeam": "ibeam",
+    "tu-24107-008-00186269-2021-sheet-pile": "larsen_l5um",
+    "gost-30245-2003-rect": "box",
+    "gost-32931-2015-tube-rectangular": "box",
+    "gost-10704-91-3-round": "annulus",
+    "gost-32931-2015-tube-round": "annulus",
+    "gost-8732-78-tube-round": "annulus",
+    "gost-30245-2003-square": "box",
+    "gost-32931-2015-tube-square": "box"
+  }
+}

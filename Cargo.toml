@@ -25,3 +25,8 @@ serde_json = "1"
 
 [dev-dependencies]
 serde_json = {version = "1", features = ["float_roundtrip"]}
+
+[[example]]
+name = "rcs_wasm"
+path = "examples/viewer/rcs_wasm.rs"
+crate-type = ["cdylib"]

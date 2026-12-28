@@ -1,0 +1,37 @@
+{
+  "id": "bent_channel_unequal",
+  "label": "Швеллер гнутый неравнополочный",
+  "open": true,
+  "centered": [
+    false,
+    false
+  ],
+  "parameters": [
+    {
+      "id": "b",
+      "label": "Ширина",
+      "unit": "mm"
+    },
+    {
+      "id": "h",
+      "label": "Высота",
+      "unit": "mm"
+    },
+    {
+      "id": "t",
+      "label": "Толщина полки или стенки",
+      "unit": "mm"
+    },
+    {
+      "id": "R",
+      "label": "Основной радиус",
+      "unit": "mm"
+    },
+    {
+      "id": "b1",
+      "label": "Ширина верхней полки",
+      "unit": "mm"
+    }
+  ],
+  "note": ""
+}

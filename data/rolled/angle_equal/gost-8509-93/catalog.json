@@ -1,6 +1,7 @@
 {
   "id": "gost-8509-93-equal",
   "family": "angle_equal",
+  "form": "angle",
   "standard_id": "gost-8509-93",
   "standard": "ГОСТ 8509-93",
   "title": "Равнополочные уголки",
