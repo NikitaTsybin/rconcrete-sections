@@ -91,12 +91,17 @@ def test_precomputed():
     stored = p.precomputed()
     assert stored.nu == 0 and stored.target == 5000
     direct = p.shear(nu=stored.nu)
-    assert direct.torsion.elements == stored.elements
+    # Refinement can choose different triangles on different platforms.
+    # Check both meshes against the requested resolution, then compare solutions.
+    for count in (direct.torsion.elements, stored.elements):
+        assert abs(count - stored.target) <= 0.05 * stored.target
     assert stored.It == pytest.approx(direct.torsion.It)
-    assert stored.Iomega is not None
+    assert stored.Iomega is not None and direct.torsion.Iomega is not None
+    assert stored.Iomega == pytest.approx(direct.torsion.Iomega)
     assert stored.It != p.precomputed(simplified=True).It
     assert stored.Asy * stored.Cyy == pytest.approx(1)
     assert stored.kappa_y == pytest.approx(direct.kappa_y)
+    assert stored.kappa_z == pytest.approx(direct.kappa_z)
     assert rs.standard("rectangle", b=140, h=200).precomputed().kappa_z == pytest.approx(5/6)
     assert rs.standard("rectangle", b=141, h=200).precomputed() is None
     assert rs.parametric("ibeam", **p.dimensions).precomputed() is None
